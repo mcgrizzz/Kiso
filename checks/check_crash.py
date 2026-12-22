@@ -54,7 +54,9 @@ def main():
         (Path(base) / "addons21" / "kisocheck" / "fixture" / "fixed.py").write_text("FIXED = True\n")
         code, out = run_launch("fixed")
         assert code == 0 and "STARTED" in out, out[-3000:]
-        print("PASS: with its code changed, it starts as usual.")
+        # That launch closed within the few seconds a start takes to settle.
+        assert not (folder / ".kiso_starting").exists(), "a normal quit was left marked as a crash"
+        print("PASS: with its code changed, it starts as usual, and quitting soon after isn't taken for a crash.")
 
 
 if __name__ == "__main__":

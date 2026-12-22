@@ -17,7 +17,7 @@ def guard(fn: Callable, log: logging.Logger, what: str = "", passthrough: bool =
         except Exception:
             log.exception("%s failed", what or getattr(fn, "__name__", "callback"))
             return args[0] if passthrough and args else None
-    run.__wrapped__ = fn
+    run.__wrapped__ = fn  # ty: ignore[missing-attribute]  # functions accept any attribute
     return run
 
 

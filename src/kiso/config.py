@@ -28,7 +28,8 @@ def migrate(cfg: dict, defaults: dict, version: int, steps: Sequence[Step] = (),
             free_form: Iterable[str] = ()) -> Tuple[dict, bool]:
     """A copy of cfg brought up to `version`: each (to_version, fn) step whose
     version is above the config's own runs in order, then defaults fill the gaps.
-    Returns (cfg, changed). A config without "config_version" is a new one."""
+    Returns (cfg, changed). A config without "config_version" is a new one. One from a newer
+    version of the add-on keeps its number, so updating again doesn't repeat its steps."""
     cfg = copy.deepcopy(cfg or {})
     changed = False
     current = cfg.get("config_version", version)
@@ -37,7 +38,7 @@ def migrate(cfg: dict, defaults: dict, version: int, steps: Sequence[Step] = (),
             step(cfg)
             changed = True
     changed |= fill(cfg, defaults, free_form)
-    if cfg.get("config_version") != version:
+    if "config_version" not in cfg or current < version:
         cfg["config_version"] = version
         changed = True
     return cfg, changed
