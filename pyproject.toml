@@ -7,7 +7,7 @@ dependencies = ["tomli; python_version < '3.11'"]
 
 # `anki`/`aqt` come from the developer's environment; the bundled runtime runs inside Anki.
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "ty==1.5.0", "anki>=26.8"]
+dev = ["pytest", "ruff==0.17.8", "ty==1.5.0", "actionlint-py==1.7.12.25", "aqt[qt]>=26.8"]
 
 [project.scripts]
 kiso = "kiso_dev.cli:main"

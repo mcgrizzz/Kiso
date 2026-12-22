@@ -83,6 +83,18 @@ def test_sync_marks_the_version_in_the_copy_s_manifest(tmp_path):
     assert json.loads((dest / "manifest.json").read_text())["human_version"] == "1.2.3"
 
 
+def test_sync_keeps_the_dev_copys_settings_and_user_files(tmp_path):
+    (tmp_path / "src").mkdir()
+    proj = make_addon(tmp_path / "src")
+    dest = tmp_path / "addons21" / "demo"
+    (dest / "user_files").mkdir(parents=True)
+    (dest / "user_files" / "notes.txt").write_text("mine")
+    (dest / "meta.json").write_text(json.dumps({"name": "Demo", "disabled": True, "config": {"size": 7}}))
+    sync.sync(proj, dest)
+    assert json.loads((dest / "meta.json").read_text()) == {"name": "Demo (dev)", "disabled": True, "config": {"size": 7}}
+    assert (dest / "user_files" / "notes.txt").read_text() == "mine"
+
+
 def test_info_names_the_build_file(tmp_path, monkeypatch, capsys):
     proj = make_addon(tmp_path)
     assert release.info(proj) == {"folder": "demo", "package": "demo", "version": "1.2.3",
@@ -184,6 +196,26 @@ def test_strict_mode_fails_only_on_the_add_ons_own_deprecated_calls(monkeypatch)
     assert [n[2] for n in notices.notices] == [False, True]
     assert notices.failing() == notices.notices[:1]
     assert notices.describe(notices.notices[1]) == "here: old() is deprecated (raised inside Anki)"
+
+
+@pytest.mark.parametrize("strict", ["0", "1"])
+def test_strict_mode_fails_an_add_ons_pytest_run(tmp_path, strict):
+    make_addon(tmp_path)
+    (tmp_path / "test_old_call.py").write_text(
+        "import anki._legacy\n\ndef old():\n    anki._legacy.print_deprecation_warning('old() is deprecated')\n\n"
+        "def test_ok():\n    old()\n")
+    result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(tmp_path)], cwd=tmp_path,
+                            capture_output=True, text=True, env={**os.environ, "KISO_STRICT_ANKI_NOTICES": strict})
+    assert "1 passed" in result.stdout and "old() is deprecated" in result.stdout, result.stdout + result.stderr
+    assert result.returncode == int(strict)
+
+
+@pytest.mark.parametrize("folder", ["src/kiso", "src/kiso_dev", "tests", "checks", "tools"])
+def test_ruffs_settings_leave_no_code_out(folder):
+    # As if a file there held a misspelled name: an exclude or an ignored rule would let it pass.
+    result = subprocess.run([sys.executable, "-m", "ruff", "check", "--force-exclude", "--stdin-filename", f"{folder}/x.py", "-"],
+                            cwd=Path(__file__).resolve().parents[1], input="print(mispelled)\n", capture_output=True, text=True)
+    assert result.returncode == 1 and "F821" in result.stdout, result.stdout + result.stderr
 
 
 def test_pytest_bundles_kiso_before_the_add_ons_conftest_imports_it(tmp_path):

@@ -80,8 +80,23 @@ it needs one Anki restart.
 Real-Anki checks use `kiso_dev.harness` (offscreen Anki, throwaway profile,
 the add-on installed through its real root `__init__.py`). The pytest plugin
 lists Anki's printed deprecation notices after each run and fails on them with
-`KISO_STRICT_ANKI_NOTICES=1`. Kiso checks itself with `python tools/check.py`;
-`--full` adds its real-Anki checks, on a stand-in add-on in `checks/`.
+`KISO_STRICT_ANKI_NOTICES=1`.
+
+### Checking Kiso itself
+
+`pip install -e '.[dev]'` in a Python 3.10+ environment, with Node installed, then
+`python tools/check.py` (a few seconds). `--full` adds the real-Anki checks, on a stand-in
+add-on in `checks/`; CI runs it on Linux and Windows. It finds new tests and
+`checks/check_*.py` files by itself.
+
+A new `Addon` option goes into the stand-in (`checks/__init__.py`), with a check of what it
+does. What needs a person to check:
+
+- a change add-ons would notice beyond `Addon`'s options: they use `Kiso@main`, so a push reaches them all;
+- `kiso shots`, whose message names are spelled in both `shell.js` and `settings.py`;
+- a package the runtime imports that is installed here but doesn't come with Anki;
+- what the shared workflows do on GitHub (only their syntax and names are checked), and what the
+  userscript does on AnkiWeb.
 
 ## GitHub Actions
 

@@ -65,6 +65,26 @@ def test_migrate_runs_newer_steps_then_fills_defaults():
     assert defaults["light"]["tint"] is False               # defaults are copied, never shared
 
 
+def test_filling_defaults_keeps_what_the_user_turned_off():
+    cfg = {"on": False, "size": 0, "name": "", "tags": [], "extra": None}
+    kept = dict(cfg)
+    assert not config.fill(cfg, {"on": True, "size": 5, "name": "x", "tags": ["a"], "extra": 1}) and cfg == kept
+
+
+def test_a_config_without_a_version_is_new_and_runs_no_steps():
+    ran = []
+    cfg, _ = config.migrate({"a": 1}, {}, 2, [(1, ran.append), (2, ran.append)])
+    assert ran == [] and cfg == {"a": 1, "config_version": 2}
+
+
+def test_going_back_a_version_and_forward_again_repeats_no_steps():
+    ran = []
+    cfg, changed = config.migrate({"a": 1, "config_version": 3}, {}, 2, [(2, ran.append)])
+    assert not changed and cfg["config_version"] == 3
+    config.migrate(cfg, {}, 3, [(2, ran.append), (3, ran.append)])
+    assert ran == []
+
+
 def test_load_writes_back_only_when_migrating_changed_something():
     written = []
     manager = SimpleNamespace(getConfig=lambda pkg: {"config_version": 1},
