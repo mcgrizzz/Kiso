@@ -17,13 +17,13 @@ from .project import Project
 
 SOURCE = Path(kiso.__file__).resolve().parent
 # An absolute import would reach for whichever Kiso another add-on loaded first.
-_ABSOLUTE = re.compile(r"^\s*(from|import)\s+kiso(\.|\s|$)", re.M)
+_ABSOLUTE = re.compile(r"^\s*(from|import)\s+kiso(_dev)?(\.|\s|$)", re.M)
 
 
 def check_relative(source: Path = SOURCE) -> None:
     for path in source.rglob("*.py"):
         if _ABSOLUTE.search(path.read_text(encoding="utf-8")):
-            raise SystemExit(f"{path} imports kiso absolutely; a bundled copy must import relatively")
+            raise SystemExit(f"{path} imports kiso or kiso_dev absolutely; a bundled copy has neither")
 
 
 def stamp(source: Path = SOURCE) -> str:

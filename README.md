@@ -80,8 +80,8 @@ it needs one Anki restart.
 Real-Anki checks use `kiso_dev.harness` (offscreen Anki, throwaway profile,
 the add-on installed through its real root `__init__.py`). The pytest plugin
 lists Anki's printed deprecation notices after each run and fails on them with
-`KISO_STRICT_ANKI_NOTICES=1`. Kiso's own real-Anki check runs on a stand-in
-add-on in `checks/`: `python checks/check_runtime.py`.
+`KISO_STRICT_ANKI_NOTICES=1`. Kiso checks itself with `python tools/check.py`;
+`--full` adds its real-Anki checks, on a stand-in add-on in `checks/`.
 
 ## GitHub Actions
 

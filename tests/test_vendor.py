@@ -5,7 +5,7 @@ import zipfile
 import pytest
 
 from kiso import vendor as runtime
-from kiso_dev import build, project, vendor
+from kiso_dev import build, cli, project, vendor
 
 
 def make_addon(tmp_path, kiso_extra='vendor = "requirements.lock.txt"\n', pins="example==1.0\n"):
@@ -142,3 +142,12 @@ def test_the_refusal_names_the_add_on(world, tmp_path):
                               lambda f: "Other Add-on")
     assert message.startswith("Demo did not start")
     assert "pydantic (version 2.9.0, from the add-on “Other Add-on”; Demo needs 1.10.22)" in message
+
+
+def test_the_audit_command_exits_with_pip_audits_result(tmp_path, monkeypatch):
+    make_addon(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(vendor.subprocess, "run", lambda cmd: types.SimpleNamespace(returncode=1))
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["audit"])
+    assert stopped.value.code == 1

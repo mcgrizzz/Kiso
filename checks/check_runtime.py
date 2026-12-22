@@ -114,7 +114,22 @@ def check_reload(app):
     until(app, lambda: "later" in hits and gave_up, 5, "wait_until never answered")
     assert hits == ["now", "later"]
     print("PASS: wait_until answers at once, after main-thread work, or gives up (a raising check counts as not yet).")
+    check_failed_start(app)
     check_crash_guard(app)
+
+
+def check_failed_start(app):
+    from kisocheck.fixture._kiso.addon import Addon
+
+    def broken():
+        raise RuntimeError("broken start")
+
+    addon = Addon("kisocheck", inner="fixture", start=broken)
+    logged = []
+    addon.log = type("Log", (), {"exception": lambda _self, message, *args: logged.append(message % args)})()
+    addon.start()
+    assert addon.feature is None and logged == ["kisocheck failed to start"], logged
+    print("PASS: a start that raises is logged, and Anki carries on.")
 
 
 def check_crash_guard(app):

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import zipfile
@@ -24,6 +25,15 @@ def make_addon(tmp_path, kiso_pin="", extra=""):
     (tmp_path / "demo" / "__pycache__").mkdir()
     (tmp_path / "demo" / "__pycache__" / "x.pyc").write_bytes(b"")
     return project.find(tmp_path)
+
+
+def test_the_shared_workflows_call_kiso_commands_that_exist(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["--help"])
+    commands = set(re.search(r"{([\w,-]+)}", capsys.readouterr().out)[1].split(","))
+    workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    used = {c for f in workflows.glob("addon-*.yml") for c in re.findall(r"(?:^ +|\$\()kiso ([\w-]+)", f.read_text("utf-8"), re.M)}
+    assert used and used <= commands, used - commands
 
 
 def test_the_project_comes_from_pyproject(tmp_path):

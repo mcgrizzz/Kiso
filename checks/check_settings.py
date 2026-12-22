@@ -1,0 +1,79 @@
+"""Real-Anki check of the settings page: opening it, editing, saving, a save error, and closing with unsaved edits."""
+
+# isort: off
+# kiso_dev.harness sets Qt up for offscreen use before aqt loads, so it comes first.
+from kiso_dev.harness import js, run, until
+
+import aqt
+# isort: on
+
+PAGE = """
+Kiso.setup({ prefix: "kiso", pages: [{
+  id: "general", title: "General", icon: "close",
+  slice: (cfg) => cfg.size,
+  revert: (draft) => { draft.size = saved.size; },
+  restore: (draft) => { draft.size = S.defaults.size; },
+  render: () => [pageHead("General", "A page."), h("div", { "data-field": "size", tabIndex: -1 },
+    slider("Size", draft.size, 0, 10, "px", (size) => { draft.size = size; }))],
+}] });
+function setSize(value) {
+  const input = document.querySelector("input[type=range]");
+  input.value = value;
+  input.dispatchEvent(new Event("input"));
+}
+"""
+
+
+def check(app, shots, base):
+    from kisocheck.fixture._kiso import settings
+
+    saves = []
+
+    class Bridge(settings.Bridge):
+        def op_state(self, _arg):
+            return {"cfg": {"size": 3}, "defaults": {"size": 5}}
+
+        def op_save(self, cfg):
+            if cfg["size"] == 9:
+                return {"errors": [{"message": "Too big", "page": "general", "field": "size"}]}
+            saves.append(cfg)
+            return {"cfg": cfg}
+
+    closed = []
+    dialog = settings.make_dialog(aqt.mw, title="Kiso check", html=settings.page_html(js=[PAGE]),
+                                  bridge=lambda _dialog, _web: Bridge(), geom_key="kisocheck",
+                                  on_finished=lambda: closed.append(True))
+    dialog.show()
+    web = dialog.kiso_web
+
+    def page_shows(code, message):
+        until(app, lambda: js(app, web, code), 10, message)
+
+    page_shows("window.kisoReady === true", "the settings page never finished loading")
+    page_shows("document.getElementById('save').disabled", "Save is on with nothing changed")
+    js(app, web, "setSize(7)")
+    until(app, lambda: dialog.kiso_bridge.dirty, 10, "an edit didn't reach Python")
+    page_shows("!!document.querySelector('.dot') && !!document.getElementById('revertPage')", "no unsaved marks")
+    js(app, web, "document.getElementById('save').click()")
+    page_shows("document.getElementById('status').textContent === 'Saved'", "Save never finished")
+    assert saves == [{"size": 7}], saves
+    js(app, web, "document.getElementById('restorePage').click()")
+    page_shows("draft.size === 5", "Restore defaults didn't")
+    print("PASS: the settings page opens, tracks an edit, saves it and restores defaults.")
+
+    js(app, web, "setSize(9); document.getElementById('save').click()")
+    page_shows("document.getElementById('errors').textContent === 'Too big'", "the save error isn't shown")
+    page_shows("document.activeElement.dataset.field === 'size'", "the save error didn't go to its field")
+    print("PASS: a refused save shows its error and goes to the field.")
+
+    dialog.reject()
+    page_shows("!!document.getElementById('discardClose')", "closing with unsaved edits didn't ask")
+    assert not closed
+    js(app, web, "document.getElementById('discardClose').click()")
+    until(app, lambda: closed, 10, "Discard didn't close the window")
+    assert saves == [{"size": 7}] and dialog not in settings.open_dialogs
+    print("PASS: closing with unsaved edits asks first, and Discard closes without saving.")
+
+
+if __name__ == "__main__":
+    run(check, __doc__)

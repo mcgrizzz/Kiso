@@ -85,6 +85,9 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
     from aqt.webview import AnkiWebView
 
     class SettingsDialog(QDialog):
+        kiso_web: Any
+        kiso_bridge: Bridge
+
         def reject(self):   # X / Esc
             if self.kiso_bridge.dirty:
                 self.kiso_web.eval("askClose()")
