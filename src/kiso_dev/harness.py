@@ -127,6 +127,7 @@ def run(check, description, profile="KisoCheck", size=(1280, 800)):
             pm.create(profile)
             pm.openProfile(profile)
             pm.meta["defaultLang"] = "en_US"
+            pm.set_update_check(False)   # its "Anki Updated" question would wait for an answer
             pm.save()
             pm.db.close()
         # Bypass IPC so this process cannot signal another Anki instance.

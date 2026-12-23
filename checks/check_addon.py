@@ -14,6 +14,7 @@ import aqt
 def check(app, shots, base):
     module = addon()
     calls, manager = module.calls, aqt.mw.addonManager
+    assert not aqt.mw.pm.check_for_updates(), "with a newer Anki out, its update question would stop every check"
     assert module.addon.feature == "feature" and "config" in calls, calls
 
     [action] = [a for a in aqt.mw.form.menuTools.actions() if a.text() == "Kiso check..."]
