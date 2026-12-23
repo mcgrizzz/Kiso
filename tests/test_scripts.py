@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+USERSCRIPT = ROOT / "userscripts" / "ankiweb-upload-helper.user.js"
 FAKE_GH = """#!/bin/bash
 echo "$*" >> "$CALLS"
 case "$1 $2" in
@@ -39,6 +40,17 @@ def test_a_release_replaces_nothing_published_and_tags_only_the_built_commit(tmp
     assert [line.startswith(does) for line in published] == [True] if does else not published, published
 
 
+@pytest.mark.parametrize("url, ref", [
+    ("https://github.com/me/addon/blob/main/docs/ankiweb.md", "main"),
+    ("https://raw.githubusercontent.com/me/addon/main/docs/ankiweb.md", "main"),
+    ("https://raw.githubusercontent.com/me/addon/refs/heads/main/docs/ankiweb.md", "main"),
+    ("https://raw.githubusercontent.com/me/addon/refs/tags/v1.2.3/docs/ankiweb.md", "v1.2.3")])
+def test_the_userscript_reads_a_link_to_a_branch_or_a_tag(url, ref):
+    read = "console.log(JSON.stringify(require(process.argv[1]).parseLink(process.argv[2])))"
+    result = subprocess.run([shutil.which("node"), "-e", read, str(USERSCRIPT), url], capture_output=True, text=True)
+    assert json.loads(result.stdout) == {"owner": "me", "repo": "addon", "ref": ref, "path": "docs/ankiweb.md"}, result.stderr
+
+
 USERSCRIPT_ON_AN_INFO_PAGE = """
 const store = JSON.parse(process.argv[2]);
 globalThis.window = globalThis;
@@ -56,8 +68,7 @@ console.log(JSON.stringify(store));
 def test_the_userscript_keeps_the_links_it_saved(tmp_path):
     old, new = ({"owner": "me", "repo": repo, "ref": "main", "path": "ankiweb.md"} for repo in ("old", "new"))
     store = {"links": {"11": old}, "pending": {"link": new, "at": 32503680000000}}   # as 17f0baf saves them
-    script = ROOT / "userscripts" / "ankiweb-upload-helper.user.js"
-    result = subprocess.run([shutil.which("node"), "-e", USERSCRIPT_ON_AN_INFO_PAGE, str(script), json.dumps(store)],
+    result = subprocess.run([shutil.which("node"), "-e", USERSCRIPT_ON_AN_INFO_PAGE, str(USERSCRIPT), json.dumps(store)],
                             capture_output=True, text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"links": {"11": old, "22": new}, "pending": None}
