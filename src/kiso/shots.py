@@ -112,6 +112,7 @@ class Run:
         self.tag, size = self.sizes.pop(0)
         if size:
             self.dlg.resize(*size)
+        # Time for the page to lay itself out at the new size.
         QTimer.singleShot(500, lambda: None if self.done else self.dlg.kiso_web.eval(
             f"Kiso.shots.run({json.dumps(self.tour)})"))
 

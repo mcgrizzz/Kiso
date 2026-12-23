@@ -247,6 +247,7 @@
     return same;
   }
 
+  // Each form's description as AnkiWeb sent it: filling the form replaces it, and with it the version AnkiWeb has.
   const loaded = new WeakMap();
 
   function panel(key, form, note = "") {

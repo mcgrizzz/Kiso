@@ -145,7 +145,7 @@ def run(check, description, profile="KisoCheck", size=(1280, 800)):
         sys.excepthook = exception_hook
         try:
             until(app, lambda: aqt.mw.col is not None and aqt.mw.state == "deckBrowser")
-            notices.install(lambda: "real Anki")
+            notices.install(lambda: "real Anki")   # again, for modules Anki and the add-on loaded since
             aqt.mw.resize(*size)
             pump(app, 0.5)
             try:

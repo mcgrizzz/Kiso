@@ -21,11 +21,14 @@ Kiso.setup({ prefix: "kiso", pages: [plain("first"), plain("second")], shots: {
 
 
 def check(app, shots, base):
-    from kisocheck.fixture._kiso import settings
-
     module = addon()
     size = (900, 600)
     opened = []
+
+    (module.addon.base / "DEV_WATCH").touch()
+    module.addon._profile_open()
+    assert module.addon.reload().startswith("reloaded")   # the watch now runs an older copy of Kiso than the settings
+    from kisocheck.fixture._kiso import settings
 
     class Bridge(settings.Bridge):
         def op_state(self, _arg):
@@ -39,8 +42,6 @@ def check(app, shots, base):
 
     module.addon._settings = open_settings
     dest = module.addon.base
-    (dest / "DEV_WATCH").touch()
-    module.addon._profile_open()
 
     def ask(run_id, **options):
         out = command.request(dest, run_id=run_id, **options)
