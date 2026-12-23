@@ -102,22 +102,17 @@ def main() -> int:
         sys.exit("Missing npx: install Node from https://nodejs.org")
     for problem in filter(None, map(other_kiso, ("kiso", "kiso_dev"))):
         sys.exit(problem)
-    # Left over in a shell, these drop tests or assertions, or check an add-on installed earlier.
-    for name in [n for n in os.environ if n in ("PYTEST_ADDOPTS", "PYTHONOPTIMIZE") or n.startswith("KISO_CHECK_")]:
+    # Left over in a shell, these drop tests, or check an add-on installed earlier.
+    for name in [n for n in os.environ if n == "PYTEST_ADDOPTS" or n.startswith("KISO_CHECK_")]:
         del os.environ[name]
     os.environ["KISO_STRICT_ANKI_NOTICES"] = "1"
 
     passed = [run(sys.executable, "-m", "ruff", "check", ".")]
-    with tempfile.TemporaryDirectory() as folder:
-        # Their settings are all in these commands: a config file could only switch a check off.
-        empty = Path(folder) / "empty.toml"
-        empty.touch()
-        # Anki supplies the runtime's Python and packages, so an import that works here can fail there.
-        passed.append(run(sys.executable, "-m", "ty", "check", "--config-file", empty, "--python", sys.executable,
-                          "--python-version", "3.10", "--ignore", "all", "--error", "import-not-found",
-                          "--error", "missing-module-member", "--error", "missing-attribute", "src/kiso"))
-        # Without shellcheck and pyflakes, which it runs only where they happen to be installed.
-        passed.append(run(ACTIONLINT, "-config-file", empty, "-shellcheck=", "-pyflakes=", *found(".github/workflows/*.yml")))
+    # Anki supplies the runtime's Python and packages, so an import that works here can fail there.
+    passed.append(run(sys.executable, "-m", "ty", "check", "--python", sys.executable, "--python-version", "3.10", "--ignore", "all",
+                      "--error", "import-not-found", "--error", "missing-module-member", "--error", "missing-attribute", "src/kiso"))
+    # Without shellcheck and pyflakes, which it runs only where they happen to be installed.
+    passed.append(run(ACTIONLINT, "-shellcheck=", "-pyflakes=", *found(".github/workflows/*.yml")))
     passed.append(scripts())
     passed.append(tests())
     if full:
