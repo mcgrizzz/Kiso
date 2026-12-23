@@ -60,6 +60,14 @@ def test_vendoring_unpacks_the_pinned_wheels_with_their_licences(tmp_path):
     assert not vendor.current(proj)
 
 
+def test_a_packages_own_data_and_dist_info_folders_are_kept(tmp_path):
+    proj = make_addon(tmp_path)
+    inner = {"example/__init__.py": "", "example/test.data/table.txt": "t", "example/_vendor/x-1.dist-info/METADATA": "m"}
+    wheel(proj.wheel_cache, files={**inner, "example-1.0.dist-info/METADATA": "m", "example-1.0.data/scripts/run": "s"})
+    vendor.vendor(proj, offline=True)
+    assert {p.relative_to(proj.vendor_dir).as_posix() for p in proj.vendor_dir.rglob("*") if p.is_file()} == set(inner)
+
+
 def test_a_manifest_an_earlier_kiso_wrote_is_still_current(tmp_path):
     proj = make_addon(tmp_path)
     wheel(proj.wheel_cache)
@@ -99,6 +107,9 @@ def test_an_interrupted_vendoring_starts_over(tmp_path, monkeypatch):
         patch.setattr(vendor, "unpack", interrupted)
         with pytest.raises(KeyboardInterrupt):
             vendor.vendor(proj, offline=True)
+    assert not vendor.current(proj)
+    vendor.vendor(proj, offline=True)
+    proj.vendor_manifest.write_text('[{"name"')
     assert not vendor.current(proj)
 
 

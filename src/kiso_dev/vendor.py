@@ -80,12 +80,12 @@ def wanted(zf: zipfile.ZipFile) -> Iterator[Tuple[str, str]]:
     for name in zf.namelist():
         if name.endswith("/"):
             continue
-        if ".data/" in name:
-            if ".data/purelib/" not in name:
-                continue
-            yield name, name.split(".data/purelib/", 1)[1]
-        elif ".dist-info/" in name:
-            inside = name.split("/", 1)[1].lower().split("/")
+        top, _, rest = name.partition("/")
+        if top.endswith(".data"):
+            if rest.startswith("purelib/"):
+                yield name, rest.partition("/")[2]
+        elif top.endswith(".dist-info"):
+            inside = rest.lower().split("/")
             if any(part.startswith(LICENCES) for part in inside):
                 yield name, name
         else:
@@ -128,7 +128,10 @@ def current(project: Project) -> bool:
     Edited files count as current."""
     if not (project.vendor_dir.is_dir() and project.vendor_manifest.is_file()):
         return False
-    entries = json.loads(project.vendor_manifest.read_text(encoding="utf-8"))
+    try:
+        entries = json.loads(project.vendor_manifest.read_text(encoding="utf-8"))
+    except ValueError:   # half-written
+        return False
     have = {(canonical(e["name"]), e["version"]) for e in entries}
     if have != {(canonical(n), v) for n, v in read_lockfile(project.vendor_lockfile)}:
         return False
