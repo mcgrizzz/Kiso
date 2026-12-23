@@ -23,7 +23,7 @@ def files(project: Project):
     yield from (project.root / name for name in project.root_files if (project.root / name).exists())
     for path in sorted(p for folder in [project.package_dir, *project.include_dirs] for p in folder.rglob("*")):
         if path.is_file() and not SKIP_DIRS & set(path.parts) and path.suffix not in SKIP_SUFFIXES \
-                and not path.name.startswith("."):
+                and not any(part.startswith(".") for part in path.relative_to(project.root).parts):
             yield path
 
 
