@@ -157,11 +157,11 @@ def test_sync_copies_an_include_folder_when_its_contents_differ(tmp_path):
     assert cached.exists(), "an unchanged folder was copied again"
 
 
-def test_watch_outlives_a_root_file_going_away(tmp_path, monkeypatch, capsys):
+def test_watch_outlives_a_root_file_that_goes_away_or_is_half_edited(tmp_path, monkeypatch, capsys):
     proj = make_addon(tmp_path)
     manifest = (tmp_path / "manifest.json").read_text()
     steps = iter([(tmp_path / "config.json").unlink, (tmp_path / "manifest.json").unlink,
-                  lambda: (tmp_path / "manifest.json").write_text(manifest)])
+                  lambda: (tmp_path / "manifest.json").write_text("{"), lambda: (tmp_path / "manifest.json").write_text(manifest)])
 
     def next_step(_seconds):
         step = next(steps, None)
@@ -172,7 +172,7 @@ def test_watch_outlives_a_root_file_going_away(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sync.time, "sleep", next_step)
     sync.watch(proj, tmp_path / "installed")
     lines = [line.split()[0:2] for line in capsys.readouterr().out.splitlines() if line.strip()]
-    assert [line[0] for line in lines] == ["synced", "not", "synced"], lines
+    assert [line[0] for line in lines] == ["synced", "not", "not", "synced"], lines
 
 
 def test_info_names_the_build_file(tmp_path, monkeypatch, capsys):

@@ -107,7 +107,8 @@ def watch(project: Project, dest: Path, every: float = 1.0) -> None:
                     stamp = current
                     sync(project, dest, include=False)
                     print(f"  synced {time.strftime('%H:%M:%S')}")
-            except OSError as exc:   # a file came or went meanwhile: the next change tries again
+            # A file came or went, or was saved half-edited: the next change tries again.
+            except (OSError, ValueError, SystemExit) as exc:
                 print(f"  not synced: {exc}")
     except KeyboardInterrupt:
         print()
