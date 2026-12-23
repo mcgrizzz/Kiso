@@ -1,8 +1,10 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import sysconfig
 import zipfile
 from pathlib import Path
 
@@ -35,6 +37,22 @@ def test_the_shared_workflows_call_kiso_commands_that_exist(capsys):
     workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
     used = {c for f in workflows.glob("addon-*.yml") for c in re.findall(r"(?:^ +|\$\()kiso ([\w-]+)", f.read_text("utf-8"), re.M)}
     assert used and used <= commands, used - commands
+
+
+@pytest.mark.parametrize("name, known", [("python-version", True), ("python", False)])
+def test_the_shared_workflows_pass_only_inputs_the_setup_action_has(tmp_path, name, known):
+    # actionlint knows the inputs of a local action only, so the copy uses this one by its path.
+    root = Path(__file__).resolve().parents[1]
+    (tmp_path / ".git").mkdir()
+    shutil.copytree(root / ".github", tmp_path / ".github")
+    shutil.copy(root / "action.yml", tmp_path)
+    for path in (tmp_path / ".github" / "workflows").glob("addon-*.yml"):
+        text = path.read_text(encoding="utf-8")
+        assert "mcgrizzz/Kiso@main" in text
+        path.write_text(text.replace("mcgrizzz/Kiso@main", "./").replace("  python-version: ${{", f"  {name}: ${{{{"), encoding="utf-8")
+    result = subprocess.run([shutil.which("actionlint", path=sysconfig.get_path("scripts")), "-shellcheck=", "-pyflakes="],
+                            cwd=tmp_path, capture_output=True, text=True)
+    assert (result.returncode == 0) == known == ('input "python" is not defined' not in result.stdout), result.stdout + result.stderr
 
 
 def test_the_project_comes_from_pyproject(tmp_path):

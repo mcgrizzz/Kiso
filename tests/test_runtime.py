@@ -71,10 +71,10 @@ def test_migrate_runs_newer_steps_then_fills_defaults():
     assert defaults["light"]["tint"] is False
 
 
-def test_filling_defaults_adds_nothing_to_the_users_own_collections():
-    cfg = {"images": {"mine.png": {}}}
-    defaults = {"images": {"sample.png": {}}}
-    assert not config.fill(cfg, defaults, free_form=["images"]) and cfg == {"images": {"mine.png": {}}}
+def test_an_update_keeps_deleted_user_entries_and_values_of_another_type():
+    defaults = {"images": {"sample.png": {}}, "light": {"tint": True}}
+    cfg = {"images": {}, "light": "off", "config_version": 1}
+    assert config.migrate(cfg, defaults, 1, free_form=["images"]) == (cfg, False)
     assert config.fill({}, defaults, free_form=["images"])
 
 

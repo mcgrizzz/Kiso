@@ -10,6 +10,9 @@ import aqt
 from aqt.qt import QApplication, QEvent, QKeyEvent, Qt
 # isort: on
 
+HELPERS = ("S saved draft page call h icon ICONS clone same changed render pageHead radio slider help disclosure "
+           "openModal closeModal confirmDialog")
+
 PAGE = """
 Kiso.setup({ prefix: "kiso", pages: [{
   id: "general", title: "General", icon: "close",
@@ -68,10 +71,13 @@ def check(app, shots, base):
         until(app, lambda: js(app, web, code), 10, message)
 
     page_shows("window.kisoReady === true", "the settings page never finished loading")
+    missing = js(app, web, "[" + ", ".join(f"typeof {n} === 'undefined' && '{n}'" for n in HELPERS.split()) + "].filter(Boolean).join()")
+    assert not missing, f"every add-on's page may use these: {missing}"
     page_shows("document.getElementById('save').disabled", "Save is on with nothing changed")
     assert js(app, web, "document.querySelector('.lead').textContent") == "A page with <b>marks</b>.", "text became HTML"
-    js(app, web, "setSize(7)")
+    js(app, web, "window.field = document.querySelector('input[type=range]'); field.focus(); setSize(7)")
     until(app, lambda: dialog.kiso_bridge.dirty, 10, "an edit didn't reach Python")
+    assert js(app, web, "document.activeElement === field"), "an edit took the focus from its field"
     page_shows("!!document.querySelector('.dot') && !!document.getElementById('revertPage')", "no unsaved marks")
     js(app, web, "document.getElementById('save').click()")
     page_shows("document.getElementById('status').textContent === 'Saved'", "Save never finished")
@@ -135,6 +141,7 @@ def check(app, shots, base):
     assert js(app, web, "!document.getElementById('modal').firstChild"), "the prompt covers the error"
     print("PASS: Save in the close prompt keeps the window open when the save fails.")
 
+    dialog.resize(700, 600)
     dialog.reject()
     page_shows("!!document.getElementById('discardClose')", "closing with unsaved edits didn't ask")
     assert not closed
@@ -145,6 +152,7 @@ def check(app, shots, base):
 
     broken.append(True)
     dialog = open_settings()
+    assert (dialog.width(), dialog.height()) == (700, 600), "the window forgot its size"
     until(app, lambda: "config unreadable" in js(app, dialog.kiso_web, "document.getElementById('errors')?.textContent || ''"),
           10, "settings that couldn't be loaded left a blank page")
     assert js(app, dialog.kiso_web, "document.getElementById('save').disabled")

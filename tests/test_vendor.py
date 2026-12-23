@@ -98,9 +98,11 @@ def test_an_interrupted_vendoring_starts_over(tmp_path, monkeypatch):
     wheel(proj.wheel_cache)
     vendor.vendor(proj, offline=True)
 
+    unpack = vendor.unpack
+
     def interrupted(wheel, dest):
+        unpack(wheel, dest)
         (dest / "example.py").write_text("VERS")
-        (dest / "extra.py").write_text("")
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
@@ -168,7 +170,7 @@ def test_add_to_path_puts_lib_shared_first(world, monkeypatch):
 def test_a_critical_library_at_another_version_blocks(world):
     shared, addons, anki, module = world
     modules = {"pydantic": module(addons / "1234" / "vendor" / "pydantic", "2.9.0")}
-    [clash] = runtime.find_clashes(shared, ["pydantic"], [str(anki)], modules)
+    [clash] = runtime.find_clashes(shared, critical=("pydantic",), roots=[str(anki)], modules=modules)
     assert (clash.name, clash.version, clash.bundled, clash.blocks) == ("pydantic", "2.9.0", "1.10.22", True)
 
 

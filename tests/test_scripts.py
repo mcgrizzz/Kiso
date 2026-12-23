@@ -49,6 +49,42 @@ def test_the_userscript_reads_a_link_to_a_branch_or_a_tag(url, ref):
     assert json.loads(result.stdout) == {"owner": "me", "repo": "addon", "ref": ref, "path": "docs/ankiweb.md"}, result.stderr
 
 
+LISTING = """# Demo
+## Title
+```
+Demo
+```
+An example:
+```
+not this
+```
+## Branches
+~~~
+Supports: [ 26.08.0 ] - [ 26.09.3 ]
+~~~
+## Description
+````
+Code: ```x```
+New: {{release_url}}
+````"""
+
+
+def test_the_userscript_fills_the_form_from_each_sections_first_block():
+    read = """
+const u = require(process.argv[1]);
+const listing = u.parseListing(process.argv[2]);
+const url = "https://github.com/me/addon/releases/tag/v1.2.3";
+const texts = [listing.description, "No placeholder."].map((text) => u.withRelease(text, "v1.2.3", url));
+const link = { owner: "me", repo: "addon" };
+console.log(JSON.stringify({ listing, texts, live: texts.map((text) => u.linkedVersion(text, link)) }));
+"""
+    result = subprocess.run([shutil.which("node"), "-e", read, str(USERSCRIPT), LISTING], capture_output=True, text=True, encoding="utf-8")
+    got, url = json.loads(result.stdout), "https://github.com/me/addon/releases/tag/v1.2.3"
+    assert got["listing"] == {"title": "Demo", "branches": [["26.08.0", "26.09.3"]], "description": "Code: ```x```\nNew: {{release_url}}"}
+    assert got["texts"] == [f"Code: ```x```\nNew: {url}", f"No placeholder.\n\n[What's new in v1.2.3]({url})"]
+    assert got["live"] == ["v1.2.3", "v1.2.3"]
+
+
 USERSCRIPT_ON_AN_INFO_PAGE = """
 const store = JSON.parse(process.argv[2]);
 globalThis.window = globalThis;

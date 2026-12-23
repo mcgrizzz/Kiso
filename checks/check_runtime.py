@@ -212,6 +212,14 @@ def check_crash_guard(app):
         aqt.utils.askUser = ask
     assert len(starts) == 4, "the add-on was started twice"
     until(app, lambda: not mark.exists(), 5)
+    addon.guard = crashguard.Guard(addon.base / "fixture")
+    crashguard.SETTLE_MS = 100
+    addon.start()
+    crashguard.SETTLE_MS = 60000
+    addon.start()
+    pump(app, 0.5)
+    assert addon.guard.mark.exists(), "an older start's timer cleared a newer start's mark"
+    addon.guard.settled()
     print("PASS: a start that crashed Anki isn't run again with the same code: the next launch offers it, new code starts.")
 
 
