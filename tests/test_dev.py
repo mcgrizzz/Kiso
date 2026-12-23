@@ -361,6 +361,18 @@ def test_pytest_bundles_kiso_before_the_add_ons_conftest_imports_it(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_pytest_bundles_kiso_without_anki_installed(tmp_path):
+    make_addon(tmp_path)
+    (tmp_path / "test_ok.py").write_text("from demo._kiso import hooks\n\n\ndef test_ok():\n    assert hooks.guard\n")
+    (tmp_path / "no_anki").mkdir()
+    (tmp_path / "no_anki" / "anki.py").write_text("raise ImportError('not installed')\n")
+    (tmp_path / "__init__.py").unlink()
+    result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(tmp_path)], cwd=tmp_path,
+                            capture_output=True, text=True, env={**os.environ, "PYTHONPATH": os.pathsep.join(
+                                [str(tmp_path / "no_anki"), str(tmp_path), os.environ.get("PYTHONPATH", "")])})
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_shots_ask_only_a_dev_copy_and_keep_the_last_runs(tmp_path):
     with pytest.raises(SystemExit, match="dev copy"):
         shots.request(tmp_path)

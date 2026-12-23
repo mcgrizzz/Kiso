@@ -19,8 +19,9 @@ def pytest_load_initial_conftests(early_config, parser, args):
     try:
         import anki  # noqa: F401
     except ImportError:
-        return
-    notices.install()
+        pass
+    else:
+        notices.install()
     from .bundle import bundle
     from .project import find
     from .vendor import ensure
