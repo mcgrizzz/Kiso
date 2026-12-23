@@ -14,7 +14,8 @@ def _start():
     if os.environ.get("KISO_CHECK_CRASH_ON_START"):
         import faulthandler
         faulthandler._sigsegv()   # a real segfault, as a broken Qt call gives (ctypes would catch one on Windows)
-    return "feature"
+    from . import fixture
+    return getattr(fixture, "FEATURE", "feature")
 
 
 def _settings():

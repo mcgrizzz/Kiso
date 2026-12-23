@@ -6,7 +6,6 @@ menu and the Config button, its config, reload, switch and log."""
 from kiso_dev.harness import addon, run
 
 import logging
-import sys
 
 import aqt
 # isort: on
@@ -33,9 +32,9 @@ def check(app, shots, base):
     assert manager.getWebExports("kisocheck") == r"web/.*"
     module.web_exports = r"new/.*"
     calls.clear()
-    old = sys.modules["kisocheck.fixture"]
+    (module.addon.base / "fixture" / "__init__.py").write_text("FEATURE = 'new feature'\n")
     message = module.addon.reload()
-    assert sys.modules.get("kisocheck.fixture") is not old, "the reload kept the old code"
+    assert module.addon.feature == "new feature", "the reload ran the old code"
     assert message.startswith("reloaded") and calls == [("stop", "feature"), "config", "after_reload"], (message, calls)
     assert manager.getWebExports("kisocheck") == r"new/.*", "the reload kept the old code's web exports"
     print("PASS: a reload stops the feature, starts it again, and registers the new code's web exports.")

@@ -30,6 +30,7 @@ the function, so a reload's purge brings in the new code.
 from __future__ import annotations
 
 import atexit
+import importlib
 import logging
 import traceback
 from pathlib import Path
@@ -111,6 +112,9 @@ class Addon:
         token = self.guard.starting(code)
         self._start_error = ""
         try:
+            # After a reload's purge, the root module still has the old package as an attribute, which is what
+            # `from . import <inner>` finds. Importing it here puts the new one there.
+            importlib.import_module(f"{self.module}.{self.inner}")
             self.feature = self._start()
         except Exception:
             self.feature = None
@@ -177,8 +181,6 @@ class Addon:
 
     def _shots(self, request: str) -> None:
         # The module as it is now: a reload since this watch started may have changed it.
-        import importlib
-
         shots = importlib.import_module(__package__ + ".shots")
         shots.start(self.mw, self._settings, request, self.base, self.log)
 
