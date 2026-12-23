@@ -87,18 +87,28 @@ def check_reload(app):
     assert results[0].startswith("reloaded") and len(starts) == 2, (results, starts)
     print("PASS: a reload waits for a stop that needs the main thread, without blocking it.")
 
-    never = Addon("kisocheck", inner="fixture", start=start, stop=lambda _f: lambda: False)
-    never.stop_timeout = 0.3
-    never.start()
+    stopped = threading.Event()
+    slow = Addon("kisocheck", inner="fixture", start=start, stop=lambda _f: stopped.is_set)
+    slow.stop_timeout = 0.3
+    slow.start()
     results = []
-    never.reload(then=results.append)
+    slow.reload(then=results.append)
     until(app, lambda: results, 5, "the reload never gave up")
     assert "didn't stop" in results[0] and len(starts) == 3, (results, starts)
     print("PASS: a reload gives up when the old feature doesn't stop, and starts nothing.")
 
+    results = []
+    message = slow.reload(then=results.append)
+    assert message.startswith("reloading once") and len(starts) == 3, f"new code started beside the old: {message}"
+    until(app, lambda: results, 5, "the second reload never gave up")
+    assert "didn't stop" in results[0] and len(starts) == 3, (results, starts)
+    stopped.set()
+    assert slow.reload().startswith("reloaded") and len(starts) == 4
+    print("PASS: reloading again after that still waits for the old feature, and works once it has stopped.")
+
     now = Addon("kisocheck", inner="fixture", start=start)
     now.start()
-    assert now.reload().startswith("reloaded") and len(starts) == 5
+    assert now.reload().startswith("reloaded") and len(starts) == 6
     print("PASS: a feature that stops at once reloads at once.")
 
     from kisocheck.fixture._kiso import ui

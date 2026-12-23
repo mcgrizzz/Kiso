@@ -65,6 +65,7 @@ class Addon:
         self.watch: Optional[devreload.DevWatch] = None
         self.stop_timeout = 30.0
         self._waiting: Any = None
+        self._stopping: Optional[Callable[[], bool]] = None   # kept after a timeout: the old code still runs
         self.guard = crashguard.Guard(self.base)
         self.held_back = False
         atexit.register(self.guard.settled)
@@ -189,8 +190,9 @@ class Addon:
         if self._waiting is not None:
             return "a reload is already waiting for the old code to stop"
         stopped = self.stop()
-        done = guard(stopped, self.log, "Stop check") if stopped is not None else None
-        if done is None or done():
+        if stopped is not None:
+            self._stopping = guard(stopped, self.log, "Stop check")
+        if self._stopping is None or self._stopping():
             message = self._load()
             if then:
                 then(message)
@@ -202,13 +204,14 @@ class Addon:
             report(message)
 
         self._waiting = wait_until(
-            self.mw, done,   # a failing check counts as not stopped yet
+            self.mw, self._stopping,   # a failing check counts as not stopped yet
             guard(lambda: finished(self._load()), self.log, "Reload"), timeout=self.stop_timeout,
             on_timeout=guard(lambda: finished(f"reload failed: the old code didn't stop within "
                                               f"{self.stop_timeout:g} s; restart Anki"), self.log, "Reload"))
         return "reloading once the old code has stopped"
 
     def _load(self) -> str:
+        self._stopping = None
         purged = devreload.purge(f"{self.module}.{self.inner}")
         try:
             self.start()
