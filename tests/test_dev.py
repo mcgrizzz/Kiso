@@ -13,6 +13,7 @@ from kiso_dev import build, bundle, cli, project, release, shots, sync
 
 
 def make_addon(tmp_path, kiso_pin="", extra=""):
+    tmp_path.mkdir(exist_ok=True)
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nversion = "1.2.3"\n[tool.kiso]\npackage = "demo"\n'
         f'root_files = ["__init__.py", "manifest.json", "config.json"]\ndev_name = "Demo (dev)"\nkiso = "{kiso_pin}"\n'
@@ -173,6 +174,25 @@ def test_watch_outlives_a_root_file_that_goes_away_or_is_half_edited(tmp_path, m
     sync.watch(proj, tmp_path / "installed")
     lines = [line.split()[0:2] for line in capsys.readouterr().out.splitlines() if line.strip()]
     assert [line[0] for line in lines] == ["synced", "not", "not", "synced"], lines
+
+
+def test_watch_syncs_a_renamed_module(tmp_path, monkeypatch):
+    proj = make_addon(tmp_path / "src")
+    old, new = proj.package_dir / "old.py", proj.package_dir / "new.py"
+    old.write_text("")
+    os.utime(old, (1, 1))
+    dest = tmp_path / "installed"
+    steps = iter([lambda: old.rename(new)])
+
+    def next_step(_seconds):
+        step = next(steps, None)
+        if step is None:
+            raise KeyboardInterrupt
+        step()
+
+    monkeypatch.setattr(sync.time, "sleep", next_step)
+    sync.watch(proj, dest)
+    assert (dest / "demo" / "new.py").exists()
 
 
 def test_info_names_the_build_file(tmp_path, monkeypatch, capsys):

@@ -172,6 +172,13 @@ def test_dev_watch_waits_for_a_quiet_tick(tmp_path):
     assert fired == []
     watch.tick()
     assert fired == [1]
+    (tmp_path / "a.py").rename(tmp_path / "c.py")
+    watch.tick()
+    watch.tick()
+    assert fired == [1, 1]
+    watch.tick()
+    watch.tick()
+    assert fired == [1, 1]
 
 
 def test_dev_watch_hands_each_request_over_once(tmp_path):

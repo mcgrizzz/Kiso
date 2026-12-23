@@ -14,7 +14,7 @@ import os
 import shutil
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 from . import vendor
 from .build import manifest
@@ -82,10 +82,8 @@ def _same(folder: Path, copy: Path) -> bool:
     return ours.keys() == theirs.keys() and all(ours[n].read_bytes() == theirs[n].read_bytes() for n in ours)
 
 
-def _stamp(*folders: Path) -> tuple:
-    files = [p for folder in folders for p in folder.rglob("*")
-             if p.is_file() and "__pycache__" not in p.parts and "_kiso" not in p.parts]
-    return len(files), max((p.stat().st_mtime for p in files), default=0)
+def _stamp(files: Iterable[Path]) -> set:
+    return {(p, st.st_size, st.st_mtime_ns) for p in files for st in [p.stat()]}
 
 
 def watch(project: Project, dest: Path, every: float = 1.0) -> None:
@@ -93,9 +91,10 @@ def watch(project: Project, dest: Path, every: float = 1.0) -> None:
     folders aren't watched: a change there needs an Anki restart, so it goes with the next sync."""
     roots = [project.package_dir, KISO_SOURCE]
 
-    def look() -> tuple:
-        extra = [path.stat().st_mtime for n in project.root_files if (path := project.root / n).exists()]
-        return _stamp(*roots), len(extra), max(extra, default=0)
+    def look() -> set:
+        inside = [p for folder in roots for p in folder.rglob("*")
+                  if p.is_file() and "__pycache__" not in p.parts and "_kiso" not in p.parts]
+        return _stamp([*inside, *(path for n in project.root_files if (path := project.root / n).exists())])
 
     stamp = look()
     try:

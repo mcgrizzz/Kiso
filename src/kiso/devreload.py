@@ -12,24 +12,24 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Set, Tuple
 
 MARKER = "DEV_WATCH"
 SHOTS = "DEV_SHOTS"
 WATCHED = (".py", ".js", ".css", ".html", ".json")
 
 
-def source_stamp(folder: Path) -> Tuple[int, float]:
-    """(file count, newest mtime) across a package: a cheap change signal."""
-    newest, count = 0.0, 0
+def source_stamp(folder: Path) -> Set[Tuple[Path, int, int]]:
+    """Each of a package's files with its size and time: a cheap change signal."""
+    stamp = set()
     for path in folder.rglob("*"):
         if path.suffix in WATCHED:
             try:
-                newest = max(newest, path.stat().st_mtime)
-                count += 1
+                st = path.stat()
+                stamp.add((path, st.st_size, st.st_mtime_ns))
             except OSError:
                 pass
-    return count, newest
+    return stamp
 
 
 def purge(package: str) -> int:
@@ -51,7 +51,7 @@ class DevWatch:
         self.on_change = on_change
         self.requests = requests or {}
         self.stamp = source_stamp(folder)
-        self.pending: Optional[Tuple[int, float]] = None
+        self.pending: Optional[Set[Tuple[Path, int, int]]] = None
         self.timer: Any = None
 
     def start(self, parent: Any, every_ms: int = 1000) -> None:
