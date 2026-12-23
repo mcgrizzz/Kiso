@@ -12,13 +12,17 @@ as usual. Anki's own updates replace the add-on's folder, mark and all.
 from __future__ import annotations
 
 import hashlib
-import os
+import sys
 from pathlib import Path
 from typing import Iterable, Optional
+from uuid import uuid4
 
 MARK = ".kiso_starting"
 CODE = (".py", ".js", ".css", ".html")
 SETTLE_MS = 5000
+# This run of Anki, kept in sys because a reload imports this module again. Not the process id: in a sandbox such as
+# Flatpak's, every launch can have the same one.
+LAUNCH = vars(sys).setdefault("_kiso_launch", uuid4().hex)
 
 
 def fingerprint(folders: Iterable[Path], files: Iterable[Path] = ()) -> str:
@@ -61,16 +65,16 @@ class Guard:
         """Whether this same code was starting when an earlier Anki ended without warning (a
         mark this Anki left is a start still settling, not a crash)."""
         try:
-            left, _, pid = self.mark.read_text(encoding="utf-8").partition(" ")
+            left, _, launch = self.mark.read_text(encoding="utf-8").partition(" ")
         except OSError:
             return False
-        return left == code and pid.strip() != str(os.getpid())
+        return left == code and launch.strip() != LAUNCH
 
     def starting(self, code: str) -> int:
         """Leave the mark (if the folder can be written: else the start goes unguarded)."""
         self.token += 1
         try:
-            self.mark.write_text(f"{code} {os.getpid()}", encoding="utf-8")
+            self.mark.write_text(f"{code} {LAUNCH}", encoding="utf-8")
         except OSError:
             pass
         return self.token

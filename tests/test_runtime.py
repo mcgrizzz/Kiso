@@ -1,6 +1,7 @@
 import ast
 import json
 import logging
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -289,6 +290,14 @@ def test_the_guard_remembers_only_an_earlier_launchs_start(tmp_path):
     assert (tmp_path / crashguard.MARK).exists()
     guard.settled(token)
     assert not (tmp_path / crashguard.MARK).exists()
+
+
+def test_the_guard_knows_a_new_launch_with_the_same_process_id(tmp_path):
+    crash = ("import os, sys\nfrom pathlib import Path\nfrom kiso import crashguard\nos.getpid = lambda: 2\n"
+             "guard = crashguard.Guard(Path(sys.argv[1]))\nprint(guard.crashed_before('code'), flush=True)\n"
+             "guard.starting('code')\nos._exit(1)")
+    launches = [subprocess.run([sys.executable, "-c", crash, str(tmp_path)], capture_output=True, text=True) for _ in range(2)]
+    assert [launch.stdout.strip() for launch in launches] == ["False", "True"], launches
 
 
 def test_quitting_without_a_start_keeps_the_crash_mark(tmp_path):
