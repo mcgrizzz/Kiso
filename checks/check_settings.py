@@ -4,6 +4,8 @@
 # kiso_dev.harness sets Qt up for offscreen use before aqt loads, so it comes first.
 from kiso_dev.harness import js, pump, run, until
 
+import time
+
 import aqt
 from aqt.qt import QApplication, QEvent, QKeyEvent, Qt
 # isort: on
@@ -28,13 +30,14 @@ function setSize(value) {
 def check(app, shots, base):
     from kisocheck.fixture._kiso import settings
 
-    saves = []
+    saves, slow = [], [0]
 
     class Bridge(settings.Bridge):
         def op_state(self, _arg):
             return {"cfg": {"size": 3}, "defaults": {"size": 5}}
 
         def op_save(self, cfg):
+            time.sleep(slow[0])
             if cfg["size"] == 9:
                 return {"errors": [{"message": "Too big", "page": "general", "field": "size"}]}
             if cfg["size"] == 8:
@@ -87,6 +90,16 @@ def check(app, shots, base):
     assert not closed and js(app, web, "!document.getElementById('modal').firstChild"), "Esc doesn't mean Keep editing"
     print("PASS: Esc closes only the dialog on top, and closing asks once.")
 
+    slow[0] = 0.5
+    js(app, web, "setSize(6); document.getElementById('save').click(); setTimeout(() => setSize(2), 100)")
+    until(app, lambda: {"size": 6} in saves, 10, "Save never finished")
+    page_shows("saved.size === 6 && draft.size === 2 && !document.getElementById('save').disabled", "the save dropped a later edit")
+    slow[0] = 0
+    js(app, web, "setSize(7); document.getElementById('save').click()")
+    page_shows("saved.size === 7", "Save never finished")
+    saves.clear()
+    print("PASS: an edit made while saving is kept, and still unsaved.")
+
     js(app, web, "setSize(9); document.getElementById('save').click()")
     page_shows("document.getElementById('errors').textContent === 'Too big'", "the save error isn't shown")
     page_shows("document.activeElement.dataset.field === 'size'", "the save error didn't go to its field")
@@ -110,7 +123,7 @@ def check(app, shots, base):
     assert not closed
     js(app, web, "document.getElementById('discardClose').click()")
     until(app, lambda: closed, 10, "Discard didn't close the window")
-    assert saves == [{"size": 7}] and dialog not in settings.open_dialogs
+    assert not saves and dialog not in settings.open_dialogs
     print("PASS: closing with unsaved edits asks first, and Discard closes without saving.")
 
 

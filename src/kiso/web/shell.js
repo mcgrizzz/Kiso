@@ -193,7 +193,8 @@ function confirmDialog({ title, text = "", yes = "OK", no = "Cancel", danger = f
 }
 
 async function save() {
-  const res = await call("save", draft);
+  const sent = clone(draft);
+  const res = await call("save", sent);
   if (res.errors || "error" in res) {   // error: op_save itself raised
     const err = res.errors ? res.errors[0] : { message: `Couldn't save: ${res.error}` };
     document.getElementById("errors").textContent = err.message;
@@ -204,10 +205,11 @@ async function save() {
     if (el) el.focus();
     return false;
   }
+  const edited = !same(draft, sent);   // while it was being saved
   saved = clone(res.cfg);
-  draft = clone(res.cfg);
-  changed(true);
-  document.getElementById("status").textContent = "Saved";
+  if (!edited) draft = clone(res.cfg);
+  changed(!edited);
+  if (!edited) document.getElementById("status").textContent = "Saved";
   return true;
 }
 
