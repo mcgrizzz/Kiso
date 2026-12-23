@@ -146,6 +146,25 @@ def test_sync_keeps_the_dev_copys_settings_and_user_files(tmp_path):
     assert (dest / "user_files" / "notes.txt").read_text() == "mine"
 
 
+def test_a_failed_write_keeps_the_dev_copys_settings(tmp_path, monkeypatch):
+    proj = make_addon(tmp_path)
+    meta = tmp_path / "meta.json"
+    meta.write_text('{"config": {"size": 7}}')
+    write = Path.write_text
+
+    def disk_full(path, text, **kwargs):
+        write(path, text[:5], **kwargs)
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_text", disk_full)
+        with pytest.raises(OSError, match="disk full"):
+            sync._name_dev_copy(proj, tmp_path)
+    assert json.loads(meta.read_text()) == {"config": {"size": 7}}
+    sync._name_dev_copy(proj, tmp_path)
+    assert json.loads(meta.read_text()) == {"config": {"size": 7}, "name": "Demo (dev)"}
+
+
 def test_sync_copies_an_include_folder_when_its_contents_differ(tmp_path):
     (tmp_path / "src").mkdir()
     proj = make_addon(tmp_path / "src", extra='include = ["lib"]\n')

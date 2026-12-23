@@ -52,7 +52,9 @@ def _name_dev_copy(project: Project, dest: Path) -> None:
     meta = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     if meta.get("name") != project.dev_name:
         meta["name"] = project.dev_name
-        path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        whole = path.with_name("meta.json.new")   # a failed write must not cost the settings in meta.json
+        whole.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        os.replace(whole, path)
 
 
 def sync(project: Project, dest: Path, include: bool = True) -> None:
