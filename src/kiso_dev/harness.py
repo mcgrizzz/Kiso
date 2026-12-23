@@ -154,7 +154,6 @@ def run(check, description, profile="KisoCheck", size=(1280, 800)):
                     with contextlib.suppress(Exception):
                         save_failure_shots(Path(os.environ["KISO_FAILURE_SHOTS"]), Path(sys.argv[0]).stem)
                 raise
-            assert not errors, errors
             pump(app, 1)   # let Anki's queued page refreshes finish before the collection closes
         finally:
             if not sip.isdeleted(aqt.mw):
@@ -162,6 +161,7 @@ def run(check, description, profile="KisoCheck", size=(1280, 800)):
                 until(app, lambda: sip.isdeleted(aqt.mw), 30)
             sys.excepthook = original_hook
             close_logs(Path(base))
+        assert not errors, errors
     print("PASS: Anki shut down cleanly.", flush=True)
     for notice in notices.notices:
         print("Anki deprecation notice " + notices.describe(notice), flush=True)
