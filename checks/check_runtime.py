@@ -136,6 +136,7 @@ def check_reload(app):
     assert hits == ["now", "later"]
     print("PASS: wait_until answers at once, after main-thread work, or gives up (a raising check counts as not yet).")
     check_failed_start(app)
+    check_failed_config()
     check_crash_guard(app)
 
 
@@ -155,6 +156,22 @@ def check_failed_start(app):
     addon._start = lambda: "fixed"
     assert addon.reload().startswith("reloaded") and addon.feature == "fixed"
     print("PASS: a start that raises is logged, Anki carries on, and a reload says it failed.")
+
+
+def check_failed_config():
+    from kisocheck.fixture._kiso.addon import Addon
+
+    def broken(_addon):
+        raise RuntimeError("broken config")
+
+    addon = Addon("kisocheck", inner="fixture", start=object, on_config=broken)
+    marker = addon.base / "DEV_WATCH"
+    marker.touch()
+    addon._profile_open()
+    marker.unlink()
+    assert addon.watch, "a failing on_config left the dev watch off, so its fix can't be reloaded"
+    addon.watch.timer.stop()
+    print("PASS: a failing on_config is logged, and the dev watch starts anyway.")
 
 
 def check_crash_guard(app):

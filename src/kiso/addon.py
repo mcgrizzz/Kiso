@@ -172,7 +172,7 @@ class Addon:
             from aqt.qt import QTimer
 
             QTimer.singleShot(0, guard(self._offer_start, self.log, "Offer to start"))   # once the window is up
-        self._config()
+        guard(self._config, self.log, "Config")()
         if self.watch is None and (self.base / devreload.MARKER).exists():
             self.watch = devreload.DevWatch(self.base / self.inner, self._reload_from_watch,
                                             requests={devreload.SHOTS: guard(self._shots, self.log, "Screenshots")})
