@@ -130,7 +130,7 @@ class Addon:
         name = self.mw.addonManager.addonName(self.module)
         if askUser(f"{name} closed Anki unexpectedly the last time it started, so it hasn't been started this "
                    "time. It will start as usual once it's updated.\n\nStart it now anyway?",
-                   parent=self.mw, title=name, defaultno=True):
+                   parent=self.mw, title=name, defaultno=True) and self.held_back:   # a dev sync may have started it
             self.start(anyway=True)
             self._export_web()
             self._config()
