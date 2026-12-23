@@ -37,6 +37,7 @@ class Bridge:
 
     prefix = "kiso:"
     shooter: Any = None
+    stay: Optional[Callable[[], None]] = None
 
     def __init__(self, *, close: Optional[Callable[[], None]] = None):
         self.close = close
@@ -64,6 +65,10 @@ class Bridge:
         if self.shooter is not None:
             self.shooter.size_done(arg or {})
 
+    def op_kiso_stay(self, _arg) -> None:
+        if self.stay:
+            self.stay()
+
     def op_close(self, _arg) -> None:
         self.dirty = False
         if self.close:
@@ -74,7 +79,9 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
                 size: Tuple[int, int] = (1100, 780), on_finished: Optional[Callable[[], None]] = None) -> Any:
     """The settings dialog, not yet shown. `bridge(dialog, webview)` builds the bridge,
     for side effects that need either. Closing with X or Esc while there are
-    unsaved edits asks the page first; the bridge's close() closes for real."""
+    unsaved edits asks the page first, and so does closing Anki or switching profile, which
+    waits for the answer; the bridge's close() closes for real."""
+    import aqt
     from aqt.qt import QDialog, QTimer, QVBoxLayout
     from aqt.utils import disable_help_button, restoreGeom, saveGeom
     from aqt.webview import AnkiWebView
@@ -82,6 +89,7 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
     class SettingsDialog(QDialog):
         kiso_web: Any
         kiso_bridge: Bridge
+        kiso_then: Optional[Callable[[], None]] = None
 
         def reject(self):   # X / Esc
             if self.kiso_bridge.dirty:
@@ -89,7 +97,17 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
             else:
                 super().reject()
 
+        def closeWithCallback(self, onsuccess):   # Anki's dialog manager calls it
+            self.kiso_then = onsuccess
+            self.raise_()
+            self.activateWindow()
+            self.reject()
+
+        def stay(self):
+            self.kiso_then = None
+
     dlg = SettingsDialog(mw)
+    name = f"{geom_key} {id(dlg)}"
     dlg.setWindowTitle(title)
     disable_help_button(dlg)
     layout = QVBoxLayout(dlg)
@@ -101,11 +119,22 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
     if dlg.kiso_bridge.close is None:
         # Deferred so the bridge's reply reaches the page before the page goes.
         dlg.kiso_bridge.close = lambda: QTimer.singleShot(0, dlg.accept)
+    dlg.kiso_bridge.stay = dlg.stay
     web.set_bridge_command(dlg.kiso_bridge.handle, dlg)
     web.stdHtml(html, context=dlg)
     open_dialogs.append(dlg)
+    aqt.dialogs.register_dialog(name, SettingsDialog, dlg)
+
+    def tell_anki():
+        aqt.dialogs.markClosed(name)
+        if dlg.kiso_then:
+            dlg.kiso_then()
 
     def finished(_result):
+        if dlg.kiso_then:
+            QTimer.singleShot(0, tell_anki)
+        else:
+            tell_anki()
         if dlg in open_dialogs:
             open_dialogs.remove(dlg)
         saveGeom(dlg, geom_key)
