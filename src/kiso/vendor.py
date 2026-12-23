@@ -11,6 +11,7 @@ which add-on to disable instead of a traceback.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional
@@ -37,6 +38,11 @@ class Clash(NamedTuple):
 
 
 def bundled_versions(shared: Path) -> Dict[str, str]:
+    try:
+        entries = json.loads((shared.parent / "vendor_manifest.json").read_text(encoding="utf-8"))
+        return {e["name"].lower().replace("-", "_"): e["version"] for e in entries}
+    except (OSError, ValueError):
+        pass
     out = {}
     for entry in shared.glob("*.dist-info"):
         name, _, version = entry.name[:-len(".dist-info")].partition("-")

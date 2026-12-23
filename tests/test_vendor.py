@@ -172,6 +172,15 @@ def test_a_critical_library_at_another_version_blocks(world):
     assert (clash.name, clash.version, clash.bundled, clash.blocks) == ("pydantic", "2.9.0", "1.10.22", True)
 
 
+def test_a_library_without_a_licence_file_still_has_a_version(tmp_path):
+    proj = make_addon(tmp_path)
+    wheel(proj.wheel_cache, files={"example.py": "", "example-1.0.dist-info/METADATA": "metadata"})
+    vendor.vendor(proj, offline=True)
+    loaded = types.SimpleNamespace(__file__="/addons21/1234/example.py", __version__="1.0")
+    [clash] = runtime.find_clashes(proj.vendor_dir, critical=("example",), roots=[], modules={"example": loaded})
+    assert clash.bundled == "1.0" and not clash.blocks
+
+
 def test_same_versions_other_libraries_and_ankis_own_copies_do_not_block(world):
     shared, addons, anki, module = world
     modules = {
