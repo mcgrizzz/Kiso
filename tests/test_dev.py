@@ -50,6 +50,19 @@ def test_bundle_copies_kiso_once_and_marks_the_version(tmp_path):
     assert not bundle.bundle(proj, quiet=True)
 
 
+def test_pythons_cache_files_dont_change_the_bundles_version(tmp_path):
+    (tmp_path / "hooks.py").write_text("")
+    before = bundle.stamp(tmp_path)
+    cached = tmp_path / "__pycache__" / "hooks.pyc"
+    cached.parent.mkdir()
+    cached.write_bytes(b"")
+    later = (tmp_path / "hooks.py").stat().st_mtime + 60
+    os.utime(cached, (later, later))
+    assert bundle.stamp(tmp_path) == before
+    os.utime(tmp_path / "hooks.py", (later, later))
+    assert bundle.stamp(tmp_path) != before
+
+
 def test_bundle_refuses_a_kiso_version_the_addon_doesnt_expect(tmp_path):
     proj = make_addon(tmp_path, kiso_pin="9.")
     with pytest.raises(SystemExit, match="expects Kiso 9."):

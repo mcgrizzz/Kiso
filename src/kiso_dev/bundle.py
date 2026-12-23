@@ -27,7 +27,8 @@ def check_relative(source: Path = SOURCE) -> None:
 
 
 def stamp(source: Path = SOURCE) -> str:
-    newest = max(p.stat().st_mtime for p in source.rglob("*") if p.is_file())
+    newest = max(p.stat().st_mtime for p in source.rglob("*")
+                 if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
     return f"{kiso.__version__} {int(newest)}"
 
 
