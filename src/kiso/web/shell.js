@@ -333,6 +333,10 @@ Kiso.setup = (options) => {
   (function start() {
     if (typeof pycmd !== "function") return setTimeout(start, 20);   // web channel not ready yet
     call("state").then((state) => {
+      if (state.error && !state.cfg) {
+        document.getElementById("errors").textContent = `Couldn't load the settings: ${state.error}`;
+        return;
+      }
       S = state;
       saved = clone(state.cfg);
       draft = clone(state.cfg);

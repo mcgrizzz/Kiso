@@ -30,10 +30,12 @@ function setSize(value) {
 def check(app, shots, base):
     from kisocheck.fixture._kiso import settings
 
-    saves, slow = [], [0]
+    saves, slow, broken = [], [0], []
 
     class Bridge(settings.Bridge):
         def op_state(self, _arg):
+            if broken:
+                raise OSError("config unreadable")
             return {"cfg": {"size": 3}, "defaults": {"size": 5}}
 
         def op_save(self, cfg):
@@ -46,10 +48,15 @@ def check(app, shots, base):
             return {"cfg": cfg}
 
     closed = []
-    dialog = settings.make_dialog(aqt.mw, title="Kiso check", html=settings.page_html(js=[PAGE]),
-                                  bridge=lambda _dialog, _web: Bridge(), geom_key="kisocheck",
-                                  on_finished=lambda: closed.append(True))
-    dialog.show()
+
+    def open_settings():
+        dialog = settings.make_dialog(aqt.mw, title="Kiso check", html=settings.page_html(js=[PAGE]),
+                                      bridge=lambda _dialog, _web: Bridge(), geom_key="kisocheck",
+                                      on_finished=lambda: closed.append(True))
+        dialog.show()
+        return dialog
+
+    dialog = open_settings()
     web = dialog.kiso_web
 
     def press_escape():
@@ -135,6 +142,14 @@ def check(app, shots, base):
     until(app, lambda: closed, 10, "Discard didn't close the window")
     assert not saves and dialog not in settings.open_dialogs
     print("PASS: closing with unsaved edits asks first, and Discard closes without saving.")
+
+    broken.append(True)
+    dialog = open_settings()
+    until(app, lambda: "config unreadable" in js(app, dialog.kiso_web, "document.getElementById('errors')?.textContent || ''"),
+          10, "settings that couldn't be loaded left a blank page")
+    assert js(app, dialog.kiso_web, "document.getElementById('save').disabled")
+    dialog.reject()
+    print("PASS: settings that can't be loaded say so.")
 
 
 if __name__ == "__main__":
