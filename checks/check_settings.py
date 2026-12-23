@@ -78,6 +78,15 @@ def check(app, shots, base):
     until(app, lambda: not dialog.kiso_bridge.dirty, 10, "Cancel left the window asking about unsaved edits")
     print("PASS: Cancel puts the saved settings back.")
 
+    for close, answer in ((press_escape, "false"),
+                          (lambda: js(app, web, "document.querySelector('.overlay').click()"), "false"),
+                          (lambda: js(app, web, "document.getElementById('confirmNo').click()"), "false"),
+                          (lambda: js(app, web, "document.getElementById('confirmYes').click()"), "true")):
+        js(app, web, "window.answer = 'none'; confirmDialog({ title: 'Sure?' }).then((ok) => { window.answer = String(ok); })")
+        close()
+        page_shows(f"window.answer === '{answer}'", f"a confirmation didn't answer {answer}")
+    print("PASS: a confirmation answers however it is closed.")
+
     js(app, web, "openModal(h('div', { className: 'dialog' }, 'A dialog'))")
     press_escape()
     assert not closed and js(app, web, "!document.getElementById('modal').firstChild"), "Esc on a dialog closed the window"

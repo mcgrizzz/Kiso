@@ -173,14 +173,16 @@ function openModal(dialog) {
 
 function closeModal() {
   const top = document.getElementById("modal").lastElementChild;
-  if (top) top.remove();
+  if (!top) return;
+  top.remove();
+  top.dispatchEvent(new Event("closed"));
 }
 
 // Ask before doing something; resolves true only for `yes`. With `danger`, the yes
 // button is red and focus starts on `no`, so Enter can't destroy anything.
 function confirmDialog({ title, text = "", yes = "OK", no = "Cancel", danger = false }) {
   return new Promise((resolve) => {
-    const answer = (ok) => { closeModal(); resolve(ok); };
+    const answer = (ok) => { resolve(ok); closeModal(); };
     openModal(h("div", { className: "dialog small", role: "alertdialog", "aria-label": title },
       h("h2", {}, title),
       text && h("p", { className: "help" }, text),
@@ -188,6 +190,7 @@ function confirmDialog({ title, text = "", yes = "OK", no = "Cancel", danger = f
         h("button", { type: "button", id: "confirmNo", "data-focus": danger, onclick: () => answer(false) }, no),
         h("button", { type: "button", id: "confirmYes", className: danger ? "primary danger" : "primary",
                       onclick: () => answer(true) }, yes))));
+    document.getElementById("modal").lastElementChild.addEventListener("closed", () => resolve(false));
   });
 }
 
