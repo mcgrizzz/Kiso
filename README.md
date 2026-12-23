@@ -89,6 +89,14 @@ lists Anki's printed deprecation notices after each run and fails on them with
 add-on in `checks/`; CI runs it on Linux and Windows. It finds new tests and
 `checks/check_*.py` files by itself.
 
+Keep at least one runnable test in each Python file under `tests/` except
+`conftest.py` and `__init__.py`. The command compares pytest’s report with the files
+on disk. Review individual skips and assertions by hand. Ruff checks Python,
+including debugger calls and unused suppressions. Name the rule and explain any
+exception. ty checks runtime imports and attributes. TypeScript checks browser
+syntax and unknown names. Before changing a rule in `pyproject.toml` or
+`tools/check.py`, try both the mistake and the closest valid example.
+
 A new `Addon` option goes into the stand-in (`checks/__init__.py`), with a check of what it
 does. What needs a person to check:
 

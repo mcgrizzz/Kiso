@@ -66,10 +66,16 @@ def tests() -> bool:
     with tempfile.TemporaryDirectory() as folder:
         report = Path(folder) / "tests.xml"
         # addopts is cleared so a saved filter can't narrow the run.
-        if not run(sys.executable, "-m", "pytest", "-q", "-o", "addopts=", f"--junitxml={report}", "tests"):
+        # The legacy JUnit format includes the source file for each test.
+        if not run(sys.executable, "-m", "pytest", "-q", "-o", "addopts=", "-o", "junit_family=legacy",
+                   f"--junitxml={report}", "tests"):
             return False
-        if all(case.find("skipped") is not None for case in ET.parse(report).iter("testcase")):
-            print("pytest passed without running a test", file=sys.stderr)
+        ran = {Path(case.attrib["file"]) for case in ET.parse(report).iter("testcase")
+               if case.find("skipped") is None}
+        expected = {path.relative_to(ROOT) for path in (ROOT / "tests").rglob("*.py")
+                    if path.name not in {"__init__.py", "conftest.py"}}
+        if not ran or expected - ran:
+            print("No tests ran in these files. Check test names and skips:", *sorted(expected - ran), file=sys.stderr)
             return False
     return True
 
