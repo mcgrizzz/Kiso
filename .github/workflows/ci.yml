@@ -7,7 +7,7 @@ name: CI
 
 on:
   push:
-    branches: [main, guardrails-full]
+    branches: [main]
   pull_request:
 
 permissions:
