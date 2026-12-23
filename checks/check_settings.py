@@ -116,6 +116,7 @@ def check(app, shots, base):
     page_shows("document.getElementById('errors').textContent.includes('disk full')", "a failed save on closing says nothing")
     pump(app, 0.3)
     assert not closed, "the window closed although its save failed"
+    assert js(app, web, "!document.getElementById('modal').firstChild"), "the prompt covers the error"
     print("PASS: Save in the close prompt keeps the window open when the save fails.")
 
     dialog.reject()

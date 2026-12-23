@@ -224,7 +224,11 @@ window.askClose = () => {
       h("button", { type: "button", id: "keepEditing", onclick: closeModal }, "Keep editing"),
       h("button", { type: "button", id: "discardClose", onclick: () => call("close") }, "Discard"),
       h("button", { type: "button", id: "saveClose", className: "primary",
-                    onclick: async () => { if (await save()) call("close"); } }, "Save"))));
+                    onclick: async (e) => {
+        const prompt = e.target.closest(".overlay");
+        if (await save()) call("close");
+        else prompt.remove();   // it covers the error and the field
+      } }, "Save"))));
 };
 
 // Python resizes the dialog and calls Kiso.shots.run(): every page in turn, each grabbed from
