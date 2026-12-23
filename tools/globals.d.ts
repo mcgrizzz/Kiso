@@ -1,5 +1,3 @@
-// Names the browser scripts use that their host page provides, for tools/check.py.
-
 // Anki's webviews.
 declare function pycmd(message: string, reply?: (value: any) => void): void;
 

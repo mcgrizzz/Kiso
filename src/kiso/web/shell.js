@@ -38,7 +38,7 @@ function h(tag, attrs, ...kids) {
     else if (k in el && k !== "list" && k !== "form") el[k] = v;
     else el.setAttribute(k, v === true ? "" : v);
   }
-  for (const kid of kids.flat(Infinity)) {   // children may come in nested arrays
+  for (const kid of kids.flat(Infinity)) {
     if (kid === null || kid === undefined || kid === false) continue;
     el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
   }
@@ -59,7 +59,6 @@ function icon(name) {
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// -- pages ----------------------------------------------------------------
 // A page: {id, title, icon (an ICONS key), render() -> elements,
 //          slice(cfg) -> the part of the config it edits (for its unsaved dot),
 //          revert(draft)? (Revert this page: put its part of the draft back as saved),
@@ -70,7 +69,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const pageOf = (id) => Kiso.pages.find((p) => p.id === id);
 const pageChanged = (id) => !same(pageOf(id).slice(draft), pageOf(id).slice(saved));
 
-// Each action shows only when it would change something; both wait for Save.
 function pageActions() {
   const p = pageOf(page);
   const restore = p.restore;
@@ -89,12 +87,9 @@ function pageHead(title, lead) {
           lead && h("p", { className: "lead" }, lead)];
 }
 
-// -- change tracking --------------------------------------------------------
-
 function changed(rerender) {
   const dirtyPages = Kiso.pages.filter((p) => pageChanged(p.id)).length;
   const dirty = !same(draft, saved);
-  // Neither Save nor Cancel closes the window; only X or Esc does (asking first when there are unsaved edits).
   document.getElementById("save").disabled = !dirty;
   document.getElementById("cancel").disabled = !dirty;
   const pages = `${dirtyPages || 1} page${dirtyPages > 1 ? "s" : ""}`;
@@ -113,8 +108,6 @@ function changed(rerender) {
   if (Kiso.options.onChange) Kiso.options.onChange(dirty);
 }
 
-// -- shell ----------------------------------------------------------------
-
 function renderNav() {
   document.getElementById("nav").replaceChildren(
     ...(Kiso.options.brand ? [h("div", { className: "brand" }, Kiso.options.brand())] : []),
@@ -128,15 +121,12 @@ function render() {
   renderNav();
   if (Kiso.options.beforeRender) Kiso.options.beforeRender(page);
   const main = document.getElementById("main");
-  // Redrawing the same page keeps its scroll position; another page starts at the top.
   const top = main.dataset.page === page ? main.scrollTop : 0;
   main.replaceChildren(...[pageOf(page).render()].flat(Infinity).filter(Boolean));
   main.dataset.page = page;
   main.scrollTop = top;
   if (Kiso.options.afterRender) Kiso.options.afterRender(page);
 }
-
-// -- small controls -----------------------------------------------------------
 
 function radio(name, checked, label, onchange) {
   return h("label", { className: "check" }, h("input", { type: "radio", name, checked, onchange }), label);
@@ -202,15 +192,13 @@ function confirmDialog({ title, text = "", yes = "OK", no = "Cancel", danger = f
   });
 }
 
-// -- footer -----------------------------------------------------------------
-
 async function save() {
   const res = await call("save", draft);
   if (res.errors) {
     const err = res.errors[0];
     document.getElementById("errors").textContent = err.message;
     if (Kiso.options.onSaveError) Kiso.options.onSaveError(err);
-    if (err.page) page = err.page;   // a failure that isn't one field's (writing the config) stays put
+    if (err.page) page = err.page;
     render();
     const el = document.querySelector(`[data-field="${err.field}"]`);
     if (el) el.focus();
@@ -236,7 +224,6 @@ window.askClose = () => {
                     onclick: async () => { if (await save()) call("close"); } }, "Save"))));
 };
 
-// -- screenshots (kiso shots, dev only: shots.py) -------------------------------
 // Python resizes the dialog and calls Kiso.shots.run(): every page in turn, each grabbed from
 // top to bottom (shot), or walked by the add-on's own tour for it: options.shots[pageId], an
 // async function given { shot(label, {wait}?), wait(ms), page } that clicks through what it
@@ -279,7 +266,6 @@ function settle(ms = 300) {
   return Promise.race([frames, late]).then(() => new Promise((resolve) => setTimeout(resolve, ms)));
 }
 
-// What scrolls: the top dialog's longest scrolling part when one is open, else the page.
 function scroller() {
   const top = document.getElementById("modal").lastElementChild;
   if (top) {
@@ -312,7 +298,6 @@ async function shotPage(p, label, { wait = 700, whole = true } = {}) {
   if (box) box.scrollTop = 0;
 }
 
-// -- start --------------------------------------------------------------------
 // options: {prefix, pages, brand()? -> elements (atop the sidebar), footer()? -> elements (the footer's
 //           left end, drawn once; the add-on updates them itself), first?, onLoad(state)?, onChange(dirty)?,
 //           beforeRender(page)?, afterRender(page)?, onCancel()?, onSaveError(err)?, unsaved(pages)?,
@@ -324,7 +309,6 @@ Kiso.setup = (options) => {
   Kiso.pages = options.pages;
   if (options.footer) document.getElementById("about").replaceChildren(...[options.footer()].flat(Infinity).filter(Boolean));
   document.getElementById("save").addEventListener("click", save);
-  // Cancel: drop unsaved edits on every page and go back to what's saved (Revert this page is the per-page version).
   document.getElementById("cancel").addEventListener("click", () => {
     if (options.onCancel) options.onCancel();
     draft = clone(saved);
@@ -343,7 +327,7 @@ Kiso.setup = (options) => {
       page = options.first || Kiso.pages[0].id;
       if (options.onLoad) options.onLoad(state);
       render();
-      window.kisoReady = true;   // for real-Anki checks
+      window.kisoReady = true;
     });
   })();
 };

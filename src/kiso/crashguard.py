@@ -18,7 +18,7 @@ from typing import Iterable, Optional
 
 MARK = ".kiso_starting"
 CODE = (".py", ".js", ".css", ".html")
-SETTLE_MS = 5000   # a crash this soon after a start counts as the start's
+SETTLE_MS = 5000
 
 
 def fingerprint(folders: Iterable[Path], files: Iterable[Path] = ()) -> str:

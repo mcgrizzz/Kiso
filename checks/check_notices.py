@@ -6,7 +6,6 @@ import sys
 
 
 def launch():
-    """One check making a deprecated call, in this process (the parent runs it as a child)."""
     from kiso_dev.harness import run
 
     def check(app, shots, base):

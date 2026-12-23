@@ -12,14 +12,13 @@ LAUNCH = os.environ.get("KISO_CHECK_LAUNCH")
 
 
 def launch():
-    """One launch, in this process (the parent runs it as a child)."""
     # isort: off
     from kiso_dev.harness import addon, run, until
 
     import aqt.utils
     # isort: on
     asked = []
-    aqt.utils.askUser = lambda text, **kw: asked.append(text) or False   # "Keep it off"
+    aqt.utils.askUser = lambda text, **kw: asked.append(text) or False
 
     def check(app, shots, base):
         guarded = addon().addon
@@ -54,7 +53,6 @@ def main():
         (Path(base) / "addons21" / "kisocheck" / "fixture" / "fixed.py").write_text("FIXED = True\n")
         code, out = run_launch("fixed")
         assert code == 0 and "STARTED" in out, out[-3000:]
-        # That launch closed within the few seconds a start takes to settle.
         assert not (folder / ".kiso_starting").exists(), "a normal quit was left marked as a crash"
         print("PASS: with its code changed, it starts as usual, and quitting soon after isn't taken for a crash.")
 

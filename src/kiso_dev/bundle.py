@@ -27,7 +27,6 @@ def check_relative(source: Path = SOURCE) -> None:
 
 
 def stamp(source: Path = SOURCE) -> str:
-    """The version, plus the newest change time when bundling from a working copy."""
     newest = max(p.stat().st_mtime for p in source.rglob("*") if p.is_file())
     return f"{kiso.__version__} {int(newest)}"
 

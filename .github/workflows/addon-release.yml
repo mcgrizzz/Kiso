@@ -81,14 +81,12 @@ jobs:
           TITLE: ${{ steps.version.outputs.title }}
           ARTIFACT: ${{ steps.version.outputs.artifact }}
         run: |
-          # A published release keeps its files.
           if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
             [ "$draft" = true ] || { echo "Release $TAG is already published; not replacing its files." >&2; exit 1; }
             exists=true
           else
             exists=false
           fi
-          # The tag must point to the commit just built (a manual run creates it here).
           if ref=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" 2>/dev/null); then
             type=$(jq -r .object.type <<<"$ref"); sha=$(jq -r .object.sha <<<"$ref")
             while [ "$type" = tag ]; do   # an annotated tag points to a tag object first

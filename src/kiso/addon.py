@@ -63,13 +63,11 @@ class Addon:
         self._web_exports, self._log_also = web_exports, log_also
         self.feature: Any = None
         self.watch: Optional[devreload.DevWatch] = None
-        self.stop_timeout = 30.0   # seconds a reload waits for a stop that finishes later
-        self._waiting: Any = None  # the timer of a reload waiting for the old feature to stop
+        self.stop_timeout = 30.0
+        self._waiting: Any = None
         self.guard = crashguard.Guard(self.base)
-        self.held_back = False   # not started: this code crashed Anki as it started last time
-        atexit.register(self.guard.settled)   # Anki closing normally: no crash to remember
-
-    # -- set up ----------------------------------------------------------
+        self.held_back = False
+        atexit.register(self.guard.settled)
 
     def install(self) -> None:
         """Wire everything up. Call at import time: add-ons load after the main
@@ -119,7 +117,6 @@ class Addon:
         QTimer.singleShot(crashguard.SETTLE_MS, lambda: self.guard.settled(token))
 
     def _offer_start(self) -> None:
-        """Held back at launch: say so, and start it now if the user asks."""
         from aqt.utils import askUser
 
         name = self.mw.addonManager.addonName(self.module)
@@ -181,8 +178,6 @@ class Addon:
         shots = importlib.import_module(__package__ + ".shots")
         shots.start(self.mw, self._settings, request, self.base, self.log)
 
-    # -- reload ------------------------------------------------------------
-
     def reload(self, then: Optional[Callable[[str], None]] = None) -> str:
         """Run the code now on disk without restarting Anki. Only the inner package
         is purged (Kiso's bundled copy with it); the root __init__ needs a restart.
@@ -217,7 +212,7 @@ class Addon:
         purged = devreload.purge(f"{self.module}.{self.inner}")
         try:
             self.start()
-            self._export_web()   # the new code may serve different files
+            self._export_web()
             self._config()
             if self._after_reload:
                 self._after_reload(self)

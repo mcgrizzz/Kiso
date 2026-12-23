@@ -23,7 +23,6 @@ def run(*command) -> bool:
 
 
 def found(pattern: str) -> list:
-    """The files a check is for. None means they moved, and the check would pass without looking."""
     files = sorted(str(path) for path in ROOT.glob(pattern))
     if not files:
         sys.exit(f"Nothing matches {pattern}: if the files moved, update tools/check.py")
@@ -31,8 +30,6 @@ def found(pattern: str) -> list:
 
 
 def scripts() -> bool:
-    """Syntax errors and unknown names in the browser scripts. TypeScript's type errors are left
-    out: this is plain JavaScript. What the host page provides is declared in tools/globals.d.ts."""
     command = [NPX, "--yes", "--package=typescript@5.9.3", "tsc", "--allowJs", "--checkJs", "--noEmit", "--pretty", "false",
                "--target", "es2022",
                *found("src/kiso/web/*.js"), *found("userscripts/*.js"), *found("tools/globals.d.ts")]
@@ -40,7 +37,7 @@ def scripts() -> bool:
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     errors = [line for line in result.stdout.splitlines() if "error TS" in line]
     if result.returncode and not errors:
-        print(result.stdout + result.stderr, file=sys.stderr)   # tsc itself didn't run
+        print(result.stdout + result.stderr, file=sys.stderr)
         return False
     # 2304 and 2552: unknown names. 1xxx: syntax. 5xxx and 6xxx: tsc's options and files.
     wrong = [line for line in errors if re.search(r"error TS(2304|2552|[156]\d{3}):", line)]
@@ -49,7 +46,6 @@ def scripts() -> bool:
 
 
 def real_anki(check: str) -> bool:
-    """One checks/check_*.py. It must report a PASS: a file that never calls its check exits 0 too."""
     print("$", sys.executable, check, flush=True)
     reported = False
     with subprocess.Popen([sys.executable, "-u", check], cwd=ROOT, stdout=subprocess.PIPE, text=True,
@@ -65,7 +61,6 @@ def real_anki(check: str) -> bool:
 def tests() -> bool:
     with tempfile.TemporaryDirectory() as folder:
         report = Path(folder) / "tests.xml"
-        # addopts is cleared so a saved filter can't narrow the run.
         # The legacy JUnit format includes the source file for each test.
         if not run(sys.executable, "-m", "pytest", "-q", "-o", "addopts=", "-o", "junit_family=legacy",
                    f"--junitxml={report}", "tests"):
@@ -84,7 +79,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true", help="also run every checks/check_*.py in a real Anki")
     full = parser.parse_args().full
-    # This Python's own copies, at the versions pyproject.toml pins, not whichever is first on PATH.
     missing = [name for name in ("ruff", "ty", "pytest", "aqt") if not importlib.util.find_spec(name)]
     if missing or not ACTIONLINT:
         sys.exit(f"Missing {', '.join(missing or ['actionlint'])}: run `pip install -e '.[dev]'` with this Python ({sys.executable})")

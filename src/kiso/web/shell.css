@@ -21,7 +21,6 @@ body { background: var(--kiso-canvas); color: var(--kiso-fg); font-size: 13.5px;
 #shell { display: grid; grid-template-columns: 200px 1fr; height: calc(100% - 52px); }
 button, input, select { font: inherit; }
 
-/* Navigation */
 #nav { display: flex; flex-direction: column; gap: 1px; border-right: 1px solid var(--kiso-soft); padding: 14px 10px; }
 .brand { display: flex; align-items: baseline; gap: 8px; padding: 2px 10px 16px; }
 .brand b { font-size: 22px; font-weight: 600; letter-spacing: .04em; }
@@ -37,7 +36,6 @@ button, input, select { font: inherit; }
 .icon { width: 17px; height: 17px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6;
         stroke-linecap: round; stroke-linejoin: round; }
 
-/* Page */
 /* No scroll anchoring: render() puts a redrawn page back where it was, and an anchor
    from the old page would then move it. */
 main { overflow-y: auto; overflow-anchor: none; padding: 18px 22px 28px; }
@@ -64,7 +62,6 @@ section.panel + section.panel { margin-top: 14px; }
 .check { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; cursor: pointer; }
 .choices { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 
-/* Controls */
 #main button, #modal button, footer button {
   padding: 5px 12px; border-radius: 6px; border: 1px solid var(--kiso-border); background: var(--kiso-card);
   color: var(--kiso-fg); box-shadow: none; cursor: pointer; white-space: nowrap;
@@ -87,7 +84,6 @@ input[type=range] { width: 100%; accent-color: var(--kiso-accent); }
 .slider output { text-align: right; color: var(--kiso-muted); font-variant-numeric: tabular-nums; }
 .unit { display: inline-flex; align-items: center; gap: 6px; color: var(--kiso-muted); }
 :focus-visible { outline: 2px solid var(--kiso-link); outline-offset: 2px; }
-/* Help: short text, an (i) for the rest. */
 .help-block > .help { margin: 4px 0 0; }
 .help-block > .help.more { margin-top: 4px; }
 #main button.info, #modal button.info {
@@ -95,7 +91,6 @@ input[type=range] { width: 100%; accent-color: var(--kiso-accent); }
   font: italic 700 11px/1 Georgia, serif; color: var(--kiso-muted); }
 #main button.info[aria-expanded="true"], #modal button.info[aria-expanded="true"] {
   background: var(--kiso-accent); border-color: var(--kiso-accent); color: var(--kiso-accent-fg); }
-/* Sections that open: a quiet summary line with a turning arrow. */
 details.disclosure > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
                                color: var(--kiso-link); width: fit-content; }
 details.disclosure > summary::-webkit-details-marker { display: none; }
@@ -103,24 +98,19 @@ details.disclosure > summary::before { content: ""; width: 6px; height: 6px; mar
                                        border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s; }
 details.disclosure[open] > summary::before { transform: rotate(45deg); }
 
-/* Empty states */
 .blank { text-align: center; padding: 36px 16px; color: var(--kiso-muted); }
 .blank p { margin: 4px auto 14px; max-width: 46ch; }
 
-/* Footer */
 footer { position: fixed; inset: auto 0 0 0; height: 52px; box-sizing: border-box; display: flex; align-items: center;
          gap: 8px; padding: 0 16px; border-top: 1px solid var(--kiso-soft); background: var(--kiso-canvas); }
 #about:empty { display: none; }
 #status { color: var(--kiso-muted); margin-right: auto; }
-/* Unsaved edits: a small marked pill, so pending changes are hard to miss. */
 #status.dirty { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 8px; border-radius: 999px;
                 color: var(--kiso-fg); background: color-mix(in srgb, var(--kiso-accent) 13%, transparent); }
 #status.dirty::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--kiso-accent); }
 #errors { color: var(--kiso-danger); }
 
-/* Modal */
 #modal:empty { display: none; }
-/* Above anything an add-on page stacks: a modal must take every click. */
 .overlay { position: fixed; inset: 0; background: #0007; display: grid; place-items: center; z-index: 10000; }
 .dialog { background: var(--kiso-card); color: var(--kiso-fg); border-radius: 10px; padding: 16px 18px; box-shadow: 0 10px 40px #0006;
           width: min(860px, 92vw); max-height: 86vh; display: flex; flex-direction: column; gap: 12px; }

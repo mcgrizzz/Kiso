@@ -67,7 +67,7 @@ def sync(project: Project, dest: Path, include: bool = True) -> None:
             _copy_tree(folder, dest / folder.name)
     for name in project.root_files:
         if name == "manifest.json":
-            (dest / name).write_bytes(manifest(project))   # with the version, as a build has it
+            (dest / name).write_bytes(manifest(project))
         elif (project.root / name).exists():
             shutil.copy2(project.root / name, dest / name)
     (dest / "DEV_WATCH").touch()

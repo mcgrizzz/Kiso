@@ -1,5 +1,3 @@
-"""Hook callbacks that can't take an add-on down, and come off cleanly on reload."""
-
 from __future__ import annotations
 
 import logging

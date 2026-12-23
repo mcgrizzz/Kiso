@@ -39,7 +39,7 @@ def test_subscriptions_come_off_together():
     subs = hooks.Subscriptions(logging.getLogger("t"))
     subs.add(a, lambda: 1)
     subs.add(b, lambda: 2)
-    subs.add(None, lambda: 3)   # a hook this Anki doesn't have
+    subs.add(None, lambda: 3)
     assert len(a) == len(b) == 1
     subs.remove_all()
     assert a == [] and b == []
@@ -57,12 +57,12 @@ def test_migrate_runs_newer_steps_then_fills_defaults():
     cfg, changed = config.migrate(old, defaults, 3, [(3, v3), (2, v2)], free_form=["images"])
     assert changed and cfg == {"light": {"tint": True, "strength": 70}, "images": {"a.png": {"x": 10}},
                                "config_version": 3}
-    assert old["config_version"] == 1                      # the input is left alone
+    assert old["config_version"] == 1
     assert config.migrate(cfg, defaults, 3, [(3, v3), (2, v2)]) == (cfg, False)
-    fresh, _ = config.migrate({}, defaults, 3, [(2, v2)])  # a new config skips the steps
+    fresh, _ = config.migrate({}, defaults, 3, [(2, v2)])
     assert fresh == defaults
     fresh["light"]["tint"] = True
-    assert defaults["light"]["tint"] is False               # defaults are copied, never shared
+    assert defaults["light"]["tint"] is False
 
 
 def test_filling_defaults_keeps_what_the_user_turned_off():
@@ -155,9 +155,9 @@ def test_dev_watch_waits_for_a_quiet_tick(tmp_path):
     watch.tick()
     assert fired == []
     (tmp_path / "b.py").write_text("y = 2")
-    watch.tick()                 # changed: wait for it to hold still
+    watch.tick()
     assert fired == []
-    watch.tick()                 # unchanged since: reload
+    watch.tick()
     assert fired == [1]
 
 
@@ -212,7 +212,7 @@ def test_when_ready_asks_until_the_page_says_yes(monkeypatch):
     gave_up, wanted = [], [True]
 
     def answer(js, cb):
-        wanted[0] = False             # the window closed while asking
+        wanted[0] = False
         cb(True)
     ui.when_ready(SimpleNamespace(evalWithCallback=answer), "1", lambda: done.append(2),
                   still_wanted=lambda: wanted[0])
@@ -240,7 +240,7 @@ def test_the_fingerprint_follows_the_code_only(tmp_path):
     (pkg / "web" / "page.js").write_text("1")
     (pkg / "data.json").write_text("{}")
     print_ = crashguard.fingerprint([pkg])
-    (pkg / "data.json").write_text('{"changed": true}')   # not code
+    (pkg / "data.json").write_text('{"changed": true}')
     (pkg / "__pycache__").mkdir()
     (pkg / "__pycache__" / "a.py").write_text("")
     assert crashguard.fingerprint([pkg]) == print_
@@ -252,10 +252,10 @@ def test_the_guard_remembers_only_an_earlier_launchs_start(tmp_path):
     guard = crashguard.Guard(tmp_path)
     assert not guard.crashed_before("code")
     token = guard.starting("code")
-    assert not guard.crashed_before("code")   # this launch's own start, still settling
-    (tmp_path / crashguard.MARK).write_text("code 1")   # an earlier launch that ended mid-start
+    assert not guard.crashed_before("code")
+    (tmp_path / crashguard.MARK).write_text("code 1")
     assert guard.crashed_before("code") and not guard.crashed_before("new code")
-    guard.settled(token - 1)   # a start since: not this one's to clear
+    guard.settled(token - 1)
     assert (tmp_path / crashguard.MARK).exists()
     guard.settled(token)
     assert not (tmp_path / crashguard.MARK).exists()

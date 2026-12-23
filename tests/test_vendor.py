@@ -38,14 +38,14 @@ def wheel(cache, name="example", version="1.0", tag="py3-none-any", files=None):
 
 def test_the_vendor_settings_come_from_pyproject(tmp_path):
     proj = make_addon(tmp_path)
-    assert (proj.vendor, proj.vendor_python) == ("requirements.lock.txt", "3.10")   # requires-python's floor
+    assert (proj.vendor, proj.vendor_python) == ("requirements.lock.txt", "3.10")
     assert proj.vendor_dir == tmp_path / "lib" / "shared" and proj.include_dirs == [tmp_path / "lib"]
 
 
 def test_vendoring_unpacks_the_pinned_wheels_with_their_licences(tmp_path):
     proj = make_addon(tmp_path)
     wheel(proj.wheel_cache)
-    wheel(proj.wheel_cache, version="0.9")   # a stale version in the cache is ignored
+    wheel(proj.wheel_cache, version="0.9")
     vendor.vendor(proj, offline=True)
     shared = proj.vendor_dir
     assert (shared / "example.py").is_file() and (shared / "extra.py").is_file()
@@ -54,7 +54,7 @@ def test_vendoring_unpacks_the_pinned_wheels_with_their_licences(tmp_path):
     assert not (shared / "example-1.0.dist-info" / "METADATA").exists()
     [entry] = json.loads(proj.vendor_manifest.read_text())
     assert (entry["name"], entry["version"], entry["wheel"]) == ("example", "1.0", "example-1.0-py3-none-any.whl")
-    assert vendor.current(proj) and not vendor.ensure(proj)   # nothing to do until the lockfile changes
+    assert vendor.current(proj) and not vendor.ensure(proj)
     (tmp_path / "requirements.lock.txt").write_text("example==0.9\n")
     assert not vendor.current(proj)
 
@@ -86,8 +86,6 @@ def test_no_build_ships_compiled_files(tmp_path):
     with pytest.raises(SystemExit, match="_native.pyd"):
         build.build(proj)
 
-
-# -- at run time -------------------------------------------------------------
 
 
 @pytest.fixture()
@@ -124,9 +122,9 @@ def test_a_critical_library_at_another_version_blocks(world):
 def test_same_versions_other_libraries_and_ankis_own_copies_do_not_block(world):
     shared, addons, anki, module = world
     modules = {
-        "fastapi": module(addons / "1234" / "fastapi", "0.125.0"),   # same version: works
-        "attrs": module(addons / "1234" / "attrs", "21.0.0"),        # not critical
-        "pydantic": module(anki / "pydantic", "2.9.0"),              # Anki's own package
+        "fastapi": module(addons / "1234" / "fastapi", "0.125.0"),
+        "attrs": module(addons / "1234" / "attrs", "21.0.0"),
+        "pydantic": module(anki / "pydantic", "2.9.0"),
     }
     clashes = runtime.find_clashes(shared, ["fastapi", "pydantic"], [str(anki)], modules)
     assert {c.name for c in clashes} == {"fastapi", "attrs"} and not any(c.blocks for c in clashes)

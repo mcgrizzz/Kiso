@@ -39,6 +39,3 @@ extend-exclude = ["checks/fixture/_kiso"]
 
 [tool.ruff.lint]
 select = ["E4", "E9", "F", "B", "I", "T100", "RUF100", "PGH004"]
-
-# The runtime must never import itself as `kiso` (a bundled copy has no top-level
-# kiso); kiso_dev.bundle.check_relative checks that on every bundle, and a test runs it.

@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, List, Optional, Tuple
 
 WEB = Path(__file__).resolve().parent / "web"
-# The settings dialogs open now (kiso shots finds its dialog here, and won't touch one already open).
 open_dialogs: List[Any] = []
 
 
@@ -40,10 +39,10 @@ class Bridge:
     op_dirty and op_close; the add-on adds the rest."""
 
     prefix = "kiso:"
-    shooter: Any = None   # a kiso shots run that has this dialog (shots.py), while it lasts
+    shooter: Any = None
 
     def __init__(self, *, close: Optional[Callable[[], None]] = None):
-        self.close = close   # make_dialog fills it in when left out
+        self.close = close
         self.dirty = False
 
     def handle(self, cmd: str) -> Any:
@@ -59,7 +58,6 @@ class Bridge:
     def op_dirty(self, value) -> None:
         self.dirty = bool(value)
 
-    # kiso shots (dev only): the page asks for a grab at each step, then says when it's done.
     def op_kiso_shot(self, arg) -> str:
         if self.shooter is None:
             raise RuntimeError("no screenshot run has this window")

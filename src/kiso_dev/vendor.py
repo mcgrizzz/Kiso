@@ -119,7 +119,6 @@ def vendor(project: Project, offline: bool = False) -> List[Path]:
 
 
 def current(project: Project) -> bool:
-    """lib/shared holds exactly what the lockfile pins."""
     if not (project.vendor_dir.is_dir() and project.vendor_manifest.is_file()):
         return False
     have = {(canonical(e["name"]), e["version"]) for e in json.loads(project.vendor_manifest.read_text(encoding="utf-8"))}

@@ -1,6 +1,3 @@
-"""The main window and webviews: rebuilding pages, waiting for a page to be ready, waiting
-for anything else without blocking Anki."""
-
 from __future__ import annotations
 
 import time
