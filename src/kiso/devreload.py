@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
 MARKER = "DEV_WATCH"
-SHOTS = "DEV_SHOTS"   # kiso shots: screenshots of the settings (shots.py)
+SHOTS = "DEV_SHOTS"
 WATCHED = (".py", ".js", ".css", ".html", ".json")
 
 
@@ -49,7 +49,6 @@ class DevWatch:
                  requests: Optional[Dict[str, Callable[[str], None]]] = None):
         self.folder = folder
         self.on_change = on_change
-        # Request file name (beside the package) -> handler(its text).
         self.requests = requests or {}
         self.stamp = source_stamp(folder)
         self.pending: Optional[Tuple[int, float]] = None
@@ -68,7 +67,7 @@ class DevWatch:
             try:
                 text = path.read_text(encoding="utf-8")
                 path.unlink()
-            except OSError:   # none waiting (or not readable yet: next tick)
+            except OSError:
                 continue
             handle(text)
         stamp = source_stamp(self.folder)

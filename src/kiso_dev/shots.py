@@ -13,7 +13,7 @@ from typing import Callable, Optional, Tuple
 
 REQUEST = "DEV_SHOTS"
 OUT = "kiso_shots"   # not dev_shots: Windows names ignore case, and DEV_SHOTS is the request
-KEEP = 5   # runs kept in kiso_shots
+KEEP = 5
 
 
 def request(dest: Path, narrow: int = 800, run_id: Optional[str] = None, tour: Optional[str] = None,
@@ -46,7 +46,7 @@ def wait(dest: Path, out: Path, timeout: float = 360.0, pickup: float = 15.0, po
         if done.is_file():
             try:
                 return json.loads(done.read_text(encoding="utf-8"))
-            except ValueError:   # still being written
+            except ValueError:
                 pass
         picked = picked or not (dest / REQUEST).is_file()
         if not picked and clock() - began > pickup:

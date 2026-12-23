@@ -39,9 +39,6 @@
 (function () {
   "use strict";
 
-  // -- ankiweb.md --------------------------------------------------------------
-
-  /** {title, tags, support, branches: [[min, max]], description} from the file's text. */
   function parseListing(markdown) {
     const sections = {};
     let name = null;
@@ -70,19 +67,16 @@
     };
   }
 
-  /** {owner, repo, ref, path} from a github.com blob link or a raw.githubusercontent.com link. */
   function parseLink(url) {
     let m = url.trim().match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+?)(?:[?#].*)?$/);
     if (!m) m = url.trim().match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/(?:refs\/heads\/)?([^/]+)\/(.+?)(?:[?#].*)?$/);
     return m ? { owner: m[1], repo: m[2], ref: m[3], path: m[4] } : null;
   }
 
-  // -- which version is on AnkiWeb ----------------------------------------------
   // AnkiWeb keeps no version, and cleans hidden text out of descriptions when it
   // saves them. So the description carries a visible "what's new" link to the
   // release, and the version on AnkiWeb is read back from that link.
 
-  /** The release tag the saved description links to, or null. */
   function linkedVersion(description, link) {
     const prefix = `github.com/${link.owner}/${link.repo}/releases/tag/`.toLowerCase();
     const at = description.toLowerCase().indexOf(prefix);
@@ -90,7 +84,6 @@
     return tag ? decodeURIComponent(tag[0]) : null;
   }
 
-  /** The description with {{version}} and {{release_url}} filled in; with neither, a what's-new line goes at the end. */
   function withRelease(description, tag, url) {
     if (!/\{\{\s*(version|release_url)\s*\}\}/.test(description)) {
       description += "\n\n[What's new in {{version}}]({{release_url}})";
@@ -98,10 +91,6 @@
     return description.replace(/\{\{\s*version\s*\}\}/g, () => tag).replace(/\{\{\s*release_url\s*\}\}/g, () => url);
   }
 
-  // -- which page --------------------------------------------------------------
-
-  /** {kind: "edit", id} on an add-on's edit page, {kind: "new"} on the new add-on page,
-      {kind: "info", id} on an add-on's page; otherwise null. */
   function pageOf(pathname, search) {
     const path = pathname.replace(/\/+$/, "");
     if (path === "/shared/upload") {
@@ -112,22 +101,17 @@
     return info ? { kind: "info", id: info[1] } : null;
   }
 
-  // A new add-on's link, waiting for its id: taken within this long of linking it.
   const PENDING_MS = 60 * 60 * 1000;
 
-  /** The links with a waiting new add-on's link given to `id`, or null when it shouldn't be:
-      none waiting, too old, or `id` already linked. */
   function claim(links, pending, id, now) {
     if (!pending || !id || links[id] || now - pending.at > PENDING_MS) return null;
     return { ...links, [id]: pending.link };
   }
 
-  if (typeof window === "undefined") {   // loaded by the parser test in Node
+  if (typeof window === "undefined") {
     module.exports = { parseListing, parseLink, linkedVersion, withRelease, pageOf, claim };
     return;
   }
-
-  // -- GitHub ------------------------------------------------------------------
 
   function request(url, { accept, binary } = {}) {
     return new Promise((resolve, reject) => {
@@ -164,12 +148,9 @@
              file: new File([data], asset.name, { type: "application/octet-stream" }) };
   }
 
-  // -- the page ----------------------------------------------------------------
-
   const links = () => GM_getValue("links", {});
-  const NEW = "new";   // the panel's key on the new add-on page
+  const NEW = "new";
 
-  /** The link for a panel: an add-on's own, or on the new add-on page the one waiting. */
   function linkFor(key) {
     if (key !== NEW) return links()[key];
     const pending = GM_getValue("pending", null);
@@ -181,7 +162,6 @@
     else GM_setValue("links", { ...links(), [key]: link });
   }
 
-  /** On a page with an add-on's id: give it the new add-on's waiting link. True if it did. */
   function claimPending(id) {
     const updated = claim(links(), GM_getValue("pending", null), id, Date.now());
     if (!updated) return false;
@@ -207,8 +187,6 @@
       (i % 2 ? rows : [...rows, [el, all[i + 1]]]), []);
   }
 
-  /** Fill the form. `live`: the version on AnkiWeb, read before the first fill.
-      The file is attached only if the latest release isn't already there, or with `attach`. */
   async function fill(form, link, say, live, attach = false) {
     const warnings = [];
     say(`Reading ${link.path} (${link.ref}) and the latest release...`);
@@ -268,8 +246,6 @@
     say(`${onAnkiWeb}${latest} Filled from ${link.path} (${link.ref}).${attached} Check it, then press Save.`, warnings);
     return same;
   }
-
-  // -- the panel ---------------------------------------------------------------
 
   function panel(key, form, note = "") {
     document.getElementById("awuh-panel")?.remove();
@@ -341,7 +317,6 @@
     }
   }
 
-  // A short note, for a page with no form (the add-on's page after a new add-on's Save).
   function toast(message) {
     document.getElementById("awuh-panel")?.remove();
     const box = document.createElement("div");

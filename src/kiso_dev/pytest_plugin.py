@@ -27,9 +27,9 @@ def pytest_load_initial_conftests(early_config, parser, args):
     try:
         project = find(early_config.rootpath)
     except SystemExit:
-        return   # not an add-on project (Kiso's own tests)
+        return
     bundle(project, quiet=True)
-    ensure(project)   # the add-on's vendored libraries, if lib/shared isn't current
+    ensure(project)
 
 
 def pytest_terminal_summary(terminalreporter):

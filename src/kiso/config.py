@@ -1,5 +1,3 @@
-"""Add-on config: defaults filled in, versioned migrations, load and save. Pure, tested headless."""
-
 from __future__ import annotations
 
 import copy

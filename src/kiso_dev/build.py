@@ -61,7 +61,7 @@ def validate(path: Path, project: Project) -> None:
 
 def build(project: Project, offline: bool = False) -> Path:
     if project.vendor:
-        vendor.vendor(project, offline=offline)   # afresh: a release ships exactly the lockfile
+        vendor.vendor(project, offline=offline)
     if project.before_build and subprocess.run(project.before_build, shell=True, cwd=project.root).returncode:
         raise SystemExit(f"before_build failed: {project.before_build}")
     bundle(project, quiet=True)

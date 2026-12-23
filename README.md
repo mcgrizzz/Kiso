@@ -30,8 +30,9 @@ them once per session, so a change there needs a restart anyway.
 
 An add-on that needs third-party libraries pins them, direct and transitive, as `name==version`
 lines in its `vendor` lockfile. `kiso vendor` (and `build`, `sync`, the harness and pytest, when
-`lib/shared` isn't current) unpacks them from pure-Python wheels into `lib/shared`, which ships
-beside the package, with each wheel's licence files and a `lib/vendor_manifest.json`:
+`lib/shared` is out of date or missing files) unpacks them from pure-Python wheels into
+`lib/shared`, which ships beside the package, with each wheel's licence files and a
+`lib/vendor_manifest.json`:
 
 - Only `none-any` wheels, resolved for `vendor_python` (default: the floor of `requires-python`):
   Anki installs one archive on every platform. A package without one fails, and `kiso build`
@@ -88,6 +89,14 @@ lists Anki's printed deprecation notices after each run and fails on them with
 `python tools/check.py` (a few seconds). `--full` adds the real-Anki checks, on a stand-in
 add-on in `checks/`; CI runs it on Linux and Windows. It finds new tests and
 `checks/check_*.py` files by itself.
+
+Keep at least one runnable test in each Python file under `tests/` except
+`conftest.py` and `__init__.py`. The command compares pytest’s report with the files
+on disk. Review individual skips and assertions by hand. Ruff checks Python,
+including debugger calls and unused suppressions. Name the rule and explain any
+exception. ty checks runtime imports and attributes. TypeScript checks browser
+syntax and unknown names. Before changing a rule in `pyproject.toml` or
+`tools/check.py`, try both the mistake and the closest valid example.
 
 A new `Addon` option goes into the stand-in (`checks/__init__.py`), with a check of what it
 does. What needs a person to check:

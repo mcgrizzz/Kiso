@@ -23,8 +23,8 @@ from typing import Any, Callable, List, Optional, Tuple
 from . import settings, ui
 
 OUT = "kiso_shots"   # not dev_shots: Windows names ignore case, and DEV_SHOTS is the request
-NARROW = 800          # px: where layouts wrap
-TIMEOUT = 300.0       # s for a whole run
+NARROW = 800
+TIMEOUT = 300.0
 
 # The run under way. PyQt holds a timer's bound method only weakly, so without this a run
 # nothing else refers to is collected before its first step.
@@ -111,7 +111,6 @@ class Run:
                       on_timeout=lambda: self.finish("the settings page didn't load"))
 
     def plan(self, saved: Tuple[int, int]) -> List[Tuple[str, Optional[Tuple[int, int]]]]:
-        """The sizes to go through: [(tag, size or None for as it is)]."""
         if self.wanted:
             return [(f"{self.wanted[0]}x{self.wanted[1]}", self.wanted)]
         sizes: List[Tuple[str, Optional[Tuple[int, int]]]] = [("saved", None)]
@@ -134,7 +133,6 @@ class Run:
             f"Kiso.shots.run({json.dumps(self.tour)})"))
 
     def shot(self, arg: dict) -> str:
-        """Grab the dialog as it is now (the page has waited for it to settle)."""
         self.count += 1
         parts = [slug(self.tag), f"{self.count:03d}", slug(arg.get("page")), slug(arg.get("label") or "page")]
         if arg.get("part"):
@@ -165,7 +163,7 @@ class Run:
             try:
                 self.dlg.kiso_bridge.shooter = None
                 self.dlg.resize(*self.size)          # it remembers the size it closes at
-                self.dlg.kiso_bridge.dirty = False   # nothing is saved, and closing doesn't ask
+                self.dlg.kiso_bridge.dirty = False
                 self.dlg.reject()
             except RuntimeError:   # already gone
                 pass

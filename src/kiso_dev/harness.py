@@ -29,13 +29,13 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
 os.environ["ANKI_SOFTWAREOPENGL"] = "1"
 
-import aqt  # noqa: E402
-from aqt.profiles import ProfileManager  # noqa: E402
-from aqt.qt import QCoreApplication, QEvent, sip  # noqa: E402
+import aqt
+from aqt.profiles import ProfileManager
+from aqt.qt import QCoreApplication, QEvent, sip
 
-from . import notices, vendor  # noqa: E402
-from .bundle import bundle  # noqa: E402
-from .project import find  # noqa: E402
+from . import notices, vendor
+from .bundle import bundle
+from .project import find
 
 notices.install(lambda: "real Anki")
 PROJECT = None
@@ -154,7 +154,6 @@ def run(check, description, profile="KisoCheck", size=(1280, 800)):
                     with contextlib.suppress(Exception):
                         save_failure_shots(Path(os.environ["KISO_FAILURE_SHOTS"]), Path(sys.argv[0]).stem)
                 raise
-            assert not errors, errors
             pump(app, 1)   # let Anki's queued page refreshes finish before the collection closes
         finally:
             if not sip.isdeleted(aqt.mw):
@@ -162,6 +161,7 @@ def run(check, description, profile="KisoCheck", size=(1280, 800)):
                 until(app, lambda: sip.isdeleted(aqt.mw), 30)
             sys.excepthook = original_hook
             close_logs(Path(base))
+        assert not errors, errors
     print("PASS: Anki shut down cleanly.", flush=True)
     for notice in notices.notices:
         print("Anki deprecation notice " + notices.describe(notice), flush=True)

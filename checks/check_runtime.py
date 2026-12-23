@@ -72,8 +72,6 @@ def check_reload(app):
         return len(starts)
 
     def late_stop(_feature):
-        # Like a server whose last request needs the main thread to finish:
-        # stopped only once Anki has run this.
         stopped = threading.Event()
         threading.Thread(target=lambda: mw.taskman.run_on_main(stopped.set)).start()
         return stopped.is_set
@@ -84,23 +82,33 @@ def check_reload(app):
     message = addon.reload(then=results.append)
     assert message.startswith("reloading once"), message
     assert addon.reload().startswith("a reload is already waiting")
-    assert len(starts) == 1   # the old feature is still stopping
+    assert len(starts) == 1
     until(app, lambda: results, 5, "the reload never finished")
     assert results[0].startswith("reloaded") and len(starts) == 2, (results, starts)
     print("PASS: a reload waits for a stop that needs the main thread, without blocking it.")
 
-    never = Addon("kisocheck", inner="fixture", start=start, stop=lambda _f: lambda: False)
-    never.stop_timeout = 0.3
-    never.start()
+    stopped = threading.Event()
+    slow = Addon("kisocheck", inner="fixture", start=start, stop=lambda _f: stopped.is_set)
+    slow.stop_timeout = 0.3
+    slow.start()
     results = []
-    never.reload(then=results.append)
+    slow.reload(then=results.append)
     until(app, lambda: results, 5, "the reload never gave up")
     assert "didn't stop" in results[0] and len(starts) == 3, (results, starts)
     print("PASS: a reload gives up when the old feature doesn't stop, and starts nothing.")
 
+    results = []
+    message = slow.reload(then=results.append)
+    assert message.startswith("reloading once") and len(starts) == 3, f"new code started beside the old: {message}"
+    until(app, lambda: results, 5, "the second reload never gave up")
+    assert "didn't stop" in results[0] and len(starts) == 3, (results, starts)
+    stopped.set()
+    assert slow.reload().startswith("reloaded") and len(starts) == 4
+    print("PASS: reloading again after that still waits for the old feature, and works once it has stopped.")
+
     now = Addon("kisocheck", inner="fixture", start=start)
     now.start()
-    assert now.reload().startswith("reloaded") and len(starts) == 5
+    assert now.reload().startswith("reloaded") and len(starts) == 6
     print("PASS: a feature that stops at once reloads at once.")
 
     from kisocheck.fixture._kiso import ui
@@ -140,17 +148,14 @@ def check_crash_guard(app):
     addon = Addon("kisocheck", inner="fixture", start=lambda: starts.append(1) or len(starts))
     mark = addon.base / crashguard.MARK
     code = crashguard.fingerprint([addon.base / "fixture"], [addon.base / "__init__.py"])
-    # Starting leaves the mark; it goes once the start has settled.
     crashguard.SETTLE_MS = 300
     addon.start()
     assert starts == [1] and mark.read_text().startswith(code)
     until(app, lambda: not mark.exists(), 5, "the mark stayed after the start settled")
-    # An earlier Anki that ended while this code was starting: not started, and the reload says so.
     mark.write_text(f"{code} 1")
     addon.start()
     assert starts == [1] and addon.held_back and addon.feature is None
     assert "didn't start" in addon.reload(), "a held-back reload claimed to have started"
-    # Started anyway from the notice.
     import aqt.utils
     asked, ask = [], aqt.utils.askUser
     aqt.utils.askUser = lambda text, **kw: asked.append(text) or True
@@ -160,7 +165,6 @@ def check_crash_guard(app):
         aqt.utils.askUser = ask
     assert "closed Anki unexpectedly" in asked[0] and starts == [1, 1] and not addon.held_back
     until(app, lambda: not mark.exists(), 5)
-    # New code (an update, a sync) starts as usual.
     mark.write_text(f"{code} 1")
     (addon.base / "fixture" / "new_code.py").write_text("X = 1\n")
     addon.start()

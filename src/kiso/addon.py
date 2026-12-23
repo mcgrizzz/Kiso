@@ -63,13 +63,12 @@ class Addon:
         self._web_exports, self._log_also = web_exports, log_also
         self.feature: Any = None
         self.watch: Optional[devreload.DevWatch] = None
-        self.stop_timeout = 30.0   # seconds a reload waits for a stop that finishes later
-        self._waiting: Any = None  # the timer of a reload waiting for the old feature to stop
+        self.stop_timeout = 30.0
+        self._waiting: Any = None
+        self._stopping: Optional[Callable[[], bool]] = None   # kept after a timeout: the old code still runs
         self.guard = crashguard.Guard(self.base)
-        self.held_back = False   # not started: this code crashed Anki as it started last time
-        atexit.register(self.guard.settled)   # Anki closing normally: no crash to remember
-
-    # -- set up ----------------------------------------------------------
+        self.held_back = False
+        atexit.register(self.guard.settled)
 
     def install(self) -> None:
         """Wire everything up. Call at import time: add-ons load after the main
@@ -78,7 +77,7 @@ class Addon:
 
         mw = self.mw
         self.start()
-        self._export_web()
+        guard(self._export_web, self.log, "Web exports")()
         if self._settings:
             # Registered at import time so it works even if the feature failed to start.
             mw.addonManager.setConfigAction(self.module, self.open_settings)
@@ -119,7 +118,6 @@ class Addon:
         QTimer.singleShot(crashguard.SETTLE_MS, lambda: self.guard.settled(token))
 
     def _offer_start(self) -> None:
-        """Held back at launch: say so, and start it now if the user asks."""
         from aqt.utils import askUser
 
         name = self.mw.addonManager.addonName(self.module)
@@ -181,8 +179,6 @@ class Addon:
         shots = importlib.import_module(__package__ + ".shots")
         shots.start(self.mw, self._settings, request, self.base, self.log)
 
-    # -- reload ------------------------------------------------------------
-
     def reload(self, then: Optional[Callable[[str], None]] = None) -> str:
         """Run the code now on disk without restarting Anki. Only the inner package
         is purged (Kiso's bundled copy with it); the root __init__ needs a restart.
@@ -193,8 +189,10 @@ class Addon:
         log) when it ends."""
         if self._waiting is not None:
             return "a reload is already waiting for the old code to stop"
-        done = self.stop()
-        if done is None or done():
+        stopped = self.stop()
+        if stopped is not None:
+            self._stopping = guard(stopped, self.log, "Stop check")
+        if self._stopping is None or self._stopping():
             message = self._load()
             if then:
                 then(message)
@@ -206,17 +204,18 @@ class Addon:
             report(message)
 
         self._waiting = wait_until(
-            self.mw, guard(done, self.log, "Stop check"),   # a failing check counts as not stopped yet
+            self.mw, self._stopping,   # a failing check counts as not stopped yet
             guard(lambda: finished(self._load()), self.log, "Reload"), timeout=self.stop_timeout,
             on_timeout=guard(lambda: finished(f"reload failed: the old code didn't stop within "
                                               f"{self.stop_timeout:g} s; restart Anki"), self.log, "Reload"))
         return "reloading once the old code has stopped"
 
     def _load(self) -> str:
+        self._stopping = None
         purged = devreload.purge(f"{self.module}.{self.inner}")
         try:
             self.start()
-            self._export_web()   # the new code may serve different files
+            self._export_web()
             self._config()
             if self._after_reload:
                 self._after_reload(self)

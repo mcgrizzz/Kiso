@@ -1,5 +1,5 @@
-"""Real-Anki check of the crash guard, over three launches of one Anki folder: the add-on's start
-crashes Anki outright (native code, nothing to catch); the next launch leaves it off and offers
+"""Real-Anki check of the crash guard, over four launches of one Anki folder: the add-on's start
+crashes Anki outright (native code, nothing to catch); the next two launches leave it off and offer
 to start it; with its code changed, it starts as usual."""
 
 import os
@@ -12,14 +12,13 @@ LAUNCH = os.environ.get("KISO_CHECK_LAUNCH")
 
 
 def launch():
-    """One launch, in this process (the parent runs it as a child)."""
     # isort: off
     from kiso_dev.harness import addon, run, until
 
     import aqt.utils
     # isort: on
     asked = []
-    aqt.utils.askUser = lambda text, **kw: asked.append(text) or False   # "Keep it off"
+    aqt.utils.askUser = lambda text, **kw: asked.append(text) or False
 
     def check(app, shots, base):
         guarded = addon().addon
@@ -51,10 +50,12 @@ def main():
         log = (Path(base) / "logs" / "addons" / "kisocheck" / "kisocheck.log").read_text(encoding="utf-8")
         assert "wasn't started" in log and "in _start" in log, log[-2000:]   # the stack, from Anki's crash.log
         print("PASS: the next launch leaves it off, offers to start it anyway, and logs the crash's stack.")
+        code, out = run_launch("after")
+        assert code == 0 and "HELD BACK" in out, "declining once let the crashing code start again: " + out[-3000:]
+        print("PASS: after declining, the launch after that leaves it off too.")
         (Path(base) / "addons21" / "kisocheck" / "fixture" / "fixed.py").write_text("FIXED = True\n")
         code, out = run_launch("fixed")
         assert code == 0 and "STARTED" in out, out[-3000:]
-        # That launch closed within the few seconds a start takes to settle.
         assert not (folder / ".kiso_starting").exists(), "a normal quit was left marked as a crash"
         print("PASS: with its code changed, it starts as usual, and quitting soon after isn't taken for a crash.")
 

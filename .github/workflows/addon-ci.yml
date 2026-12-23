@@ -61,7 +61,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The newest Anki, and the oldest supported one when floor-anki is given.
         include: ${{ fromJSON(inputs.floor-anki != '' && format('[{{"python":"{0}","anki":"latest"}},{{"python":"{1}","anki":"=={2}"}}]', inputs.python-version, inputs.floor-python, inputs.floor-anki) || format('[{{"python":"{0}","anki":"latest"}}]', inputs.python-version)) }}
     env:
       KISO_STRICT_ANKI_NOTICES: "1"
@@ -112,7 +111,7 @@ jobs:
         run: python -m pip install -q $PACKAGES
       - name: Checks
         env:
-          KISO_FAILURE_SHOTS: ${{ runner.temp }}/failure-shots   # a failed check's windows, as they looked
+          KISO_FAILURE_SHOTS: ${{ runner.temp }}/failure-shots
         run: ${{ inputs.qt-checks }}
       - name: Keep the failed checks' screenshots
         if: failure()

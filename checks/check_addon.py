@@ -14,7 +14,7 @@ import aqt
 def check(app, shots, base):
     module = addon()
     calls, manager = module.calls, aqt.mw.addonManager
-    assert module.addon.feature == "feature" and "config" in calls, calls   # on_config, at profile open
+    assert module.addon.feature == "feature" and "config" in calls, calls
 
     [action] = [a for a in aqt.mw.form.menuTools.actions() if a.text() == "Kiso check..."]
     calls.clear()

@@ -36,6 +36,8 @@ def check(app, shots, base):
         def op_save(self, cfg):
             if cfg["size"] == 9:
                 return {"errors": [{"message": "Too big", "page": "general", "field": "size"}]}
+            if cfg["size"] == 8:
+                raise OSError("disk full")
             saves.append(cfg)
             return {"cfg": cfg}
 
@@ -65,6 +67,11 @@ def check(app, shots, base):
     page_shows("document.getElementById('errors').textContent === 'Too big'", "the save error isn't shown")
     page_shows("document.activeElement.dataset.field === 'size'", "the save error didn't go to its field")
     print("PASS: a refused save shows its error and goes to the field.")
+
+    js(app, web, "setSize(8); document.getElementById('save').click()")
+    page_shows("document.getElementById('errors').textContent.includes('disk full')", "a save that failed says nothing")
+    assert js(app, web, "draft.size === 8 && !document.getElementById('save').disabled"), "the failed save lost the edit"
+    print("PASS: a save that fails unexpectedly says so and keeps the edit.")
 
     dialog.reject()
     page_shows("!!document.getElementById('discardClose')", "closing with unsaved edits didn't ask")
