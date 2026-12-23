@@ -21,7 +21,7 @@ import subprocess
 import sys
 import zipfile
 from pathlib import Path
-from typing import List, Tuple
+from typing import Iterator, List, Tuple
 
 from .project import Project
 
@@ -74,23 +74,27 @@ def find_wheel(cache: Path, name: str, version: str) -> Path:
     return matches[0]
 
 
-def unpack(wheel: Path, dest: Path) -> None:
-    """The importable files, and the licence files from .dist-info; no other metadata."""
-    with zipfile.ZipFile(wheel) as zf:
-        for name in zf.namelist():
-            if name.endswith("/"):
+def wanted(zf: zipfile.ZipFile) -> Iterator[Tuple[str, str]]:
+    """The importable files, and the licence files from .dist-info, each with its path in
+    lib/shared; no other metadata."""
+    for name in zf.namelist():
+        if name.endswith("/"):
+            continue
+        if ".data/" in name:
+            if ".data/purelib/" not in name:
                 continue
-            if ".data/" in name:
-                if ".data/purelib/" not in name:
-                    continue
-                target = name.split(".data/purelib/", 1)[1]
-            elif ".dist-info/" in name:
-                inside = name.split("/", 1)[1].lower().split("/")
-                if not any(part.startswith(LICENCES) for part in inside):
-                    continue
-                target = name
-            else:
-                target = name
+            yield name, name.split(".data/purelib/", 1)[1]
+        elif ".dist-info/" in name:
+            inside = name.split("/", 1)[1].lower().split("/")
+            if any(part.startswith(LICENCES) for part in inside):
+                yield name, name
+        else:
+            yield name, name
+
+
+def unpack(wheel: Path, dest: Path) -> None:
+    with zipfile.ZipFile(wheel) as zf:
+        for name, target in wanted(zf):
             out = dest / target
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(zf.read(name))
@@ -105,6 +109,7 @@ def vendor(project: Project, offline: bool = False) -> List[Path]:
     if not offline:
         download(project)
     wheels = [find_wheel(project.wheel_cache, name, version) for name, version in read_lockfile(project.vendor_lockfile)]
+    project.vendor_manifest.unlink(missing_ok=True)   # written last, so an interrupted run isn't current
     shutil.rmtree(project.vendor_dir, ignore_errors=True)
     project.vendor_dir.mkdir(parents=True)
     for wheel in wheels:
@@ -119,10 +124,20 @@ def vendor(project: Project, offline: bool = False) -> List[Path]:
 
 
 def current(project: Project) -> bool:
+    """lib/shared has the lockfile's versions, and every file of the wheels still in the cache.
+    Edited files count as current."""
     if not (project.vendor_dir.is_dir() and project.vendor_manifest.is_file()):
         return False
-    have = {(canonical(e["name"]), e["version"]) for e in json.loads(project.vendor_manifest.read_text(encoding="utf-8"))}
-    return have == {(canonical(n), v) for n, v in read_lockfile(project.vendor_lockfile)}
+    entries = json.loads(project.vendor_manifest.read_text(encoding="utf-8"))
+    have = {(canonical(e["name"]), e["version"]) for e in entries}
+    if have != {(canonical(n), v) for n, v in read_lockfile(project.vendor_lockfile)}:
+        return False
+    for wheel in (project.wheel_cache / e["wheel"] for e in entries):
+        if wheel.is_file():
+            with zipfile.ZipFile(wheel) as zf:
+                if not all((project.vendor_dir / target).is_file() for _, target in wanted(zf)):
+                    return False
+    return True
 
 
 def ensure(project: Project) -> bool:

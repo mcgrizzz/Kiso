@@ -59,6 +59,38 @@ def test_vendoring_unpacks_the_pinned_wheels_with_their_licences(tmp_path):
     assert not vendor.current(proj)
 
 
+def test_a_missing_vendored_file_is_put_back(tmp_path, monkeypatch):
+    proj = make_addon(tmp_path)
+    cached = wheel(proj.wheel_cache)
+    monkeypatch.setattr(vendor, "download", lambda project: None)
+    vendor.vendor(proj)
+    for name in ("example.py", "extra.py", "example-1.0.dist-info/LICENSE"):
+        (proj.vendor_dir / name).unlink()
+        assert vendor.ensure(proj) and (proj.vendor_dir / name).is_file(), name
+        assert not vendor.ensure(proj)
+    (proj.vendor_dir / "example.py").write_text("edited")
+    assert not vendor.ensure(proj)
+    cached.unlink()
+    assert not vendor.ensure(proj), "without the wheel there is nothing to compare with"
+
+
+def test_an_interrupted_vendoring_starts_over(tmp_path, monkeypatch):
+    proj = make_addon(tmp_path)
+    wheel(proj.wheel_cache)
+    vendor.vendor(proj, offline=True)
+
+    def interrupted(wheel, dest):
+        (dest / "example.py").write_text("VERS")
+        (dest / "extra.py").write_text("")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(vendor, "unpack", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            vendor.vendor(proj, offline=True)
+    assert not vendor.current(proj)
+
+
 def test_only_pure_wheels_and_exact_pins_are_vendored(tmp_path):
     proj = make_addon(tmp_path)
     wheel(proj.wheel_cache, tag="cp310-cp310-win_amd64")

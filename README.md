@@ -30,8 +30,9 @@ them once per session, so a change there needs a restart anyway.
 
 An add-on that needs third-party libraries pins them, direct and transitive, as `name==version`
 lines in its `vendor` lockfile. `kiso vendor` (and `build`, `sync`, the harness and pytest, when
-`lib/shared` isn't current) unpacks them from pure-Python wheels into `lib/shared`, which ships
-beside the package, with each wheel's licence files and a `lib/vendor_manifest.json`:
+`lib/shared` is out of date or missing files) unpacks them from pure-Python wheels into
+`lib/shared`, which ships beside the package, with each wheel's licence files and a
+`lib/vendor_manifest.json`:
 
 - Only `none-any` wheels, resolved for `vendor_python` (default: the floor of `requires-python`):
   Anki installs one archive on every platform. A package without one fails, and `kiso build`
