@@ -110,6 +110,29 @@ def test_sync_keeps_the_dev_copys_settings_and_user_files(tmp_path):
     assert (dest / "user_files" / "notes.txt").read_text() == "mine"
 
 
+def test_sync_copies_an_include_folder_when_its_contents_differ(tmp_path):
+    (tmp_path / "src").mkdir()
+    proj = make_addon(tmp_path / "src", extra='include = ["lib"]\n')
+    source = proj.root / "lib" / "example.py"
+    source.parent.mkdir()
+    source.write_text("VERSION = 1\n")
+    dest = tmp_path / "addons21" / "demo"
+    installed = dest / "lib" / "example.py"
+    sync.sync(proj, dest)
+    times = (source.stat().st_atime, source.stat().st_mtime)
+    source.write_text("VERSION = 2\n")
+    os.utime(source, times)
+    sync.sync(proj, dest)
+    assert installed.read_text() == "VERSION = 2\n"
+
+    cached = installed.parent / "__pycache__" / "example.pyc"
+    cached.parent.mkdir()
+    cached.write_bytes(b"")
+    os.utime(source, (times[0], times[1] + 60))
+    sync.sync(proj, dest)
+    assert cached.exists(), "an unchanged folder was copied again"
+
+
 def test_watch_outlives_a_root_file_going_away(tmp_path, monkeypatch, capsys):
     proj = make_addon(tmp_path)
     manifest = (tmp_path / "manifest.json").read_text()

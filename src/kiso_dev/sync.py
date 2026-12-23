@@ -63,7 +63,7 @@ def sync(project: Project, dest: Path, include: bool = True) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     _copy_tree(project.package_dir, dest / project.package)
     for folder in project.include_dirs if include else []:
-        if folder.is_dir() and not _same(_stamp(folder), _stamp(dest / folder.name)):
+        if folder.is_dir() and not _same(folder, dest / folder.name):
             _copy_tree(folder, dest / folder.name)
     for name in project.root_files:
         if name == "manifest.json":
@@ -74,10 +74,12 @@ def sync(project: Project, dest: Path, include: bool = True) -> None:
     _name_dev_copy(project, dest)
 
 
-def _same(a: tuple, b: tuple) -> bool:
-    """Stamps of a folder and its copy match. Some drives keep coarser times than the
-    source (whole seconds on a Windows drive from WSL, two seconds on FAT)."""
-    return a[0] == b[0] and abs(a[1] - b[1]) < 2
+def _same(folder: Path, copy: Path) -> bool:
+    """The files _copy_tree takes have the same contents in both. Times can't tell: a changed
+    file can keep its time, and some drives round it."""
+    ours, theirs = ({p.relative_to(root): p for p in root.rglob("*")
+                     if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"} for root in (folder, copy))
+    return ours.keys() == theirs.keys() and all(ours[n].read_bytes() == theirs[n].read_bytes() for n in ours)
 
 
 def _stamp(*folders: Path) -> tuple:
