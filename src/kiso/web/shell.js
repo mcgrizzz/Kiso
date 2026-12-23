@@ -194,8 +194,8 @@ function confirmDialog({ title, text = "", yes = "OK", no = "Cancel", danger = f
 
 async function save() {
   const res = await call("save", draft);
-  if (res.errors) {
-    const err = res.errors[0];
+  if (res.errors || "error" in res) {   // error: op_save itself raised
+    const err = res.errors ? res.errors[0] : { message: `Couldn't save: ${res.error}` };
     document.getElementById("errors").textContent = err.message;
     if (Kiso.options.onSaveError) Kiso.options.onSaveError(err);
     if (err.page) page = err.page;
