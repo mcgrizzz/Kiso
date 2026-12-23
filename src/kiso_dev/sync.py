@@ -63,6 +63,7 @@ def sync(project: Project, dest: Path, include: bool = True) -> None:
         if name == "manifest.json":
             (dest / name).write_bytes(manifest(project))
         elif (project.root / name).exists():
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(project.root / name, dest / name)
     (dest / "DEV_WATCH").touch()
     _name_dev_copy(project, dest)

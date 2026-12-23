@@ -158,6 +158,18 @@ def test_sync_never_replaces_user_files_the_project_ships(tmp_path):
     assert (dest / "user_files" / "notes.txt").read_text() == "mine"
 
 
+def test_root_files_in_a_folder_are_copied_too(tmp_path):
+    from kiso_dev import harness
+
+    proj = make_addon(tmp_path / "src")
+    proj.root_files.append("docs/config.md")
+    (proj.root / "docs").mkdir()
+    (proj.root / "docs" / "config.md").write_text("")
+    sync.sync(proj, tmp_path / "synced")
+    assert (tmp_path / "synced" / "docs" / "config.md").is_file()
+    assert (harness.install_copy(proj, tmp_path / "addons21") / "docs" / "config.md").is_file()
+
+
 def test_a_failed_write_keeps_the_dev_copys_settings(tmp_path, monkeypatch):
     proj = make_addon(tmp_path)
     meta = tmp_path / "meta.json"

@@ -91,6 +91,7 @@ def install_copy(project, addons: Path) -> Path:
     for name in project.root_files:
         src = project.root / name
         if src.exists():
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(src, dest / name)
     for folder in [project.package_dir, *project.include_dirs]:
         shutil.copytree(folder, dest / folder.name, ignore=shutil.ignore_patterns("__pycache__"))
