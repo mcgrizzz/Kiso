@@ -52,7 +52,7 @@ def anki_roots() -> List[str]:
     for name in ("anki", "aqt"):
         file = getattr(sys.modules.get(name), "__file__", None)
         if file:
-            roots.append(str(Path(file).resolve().parent.parent))
+            roots.append(str(Path(file).parent.parent))   # unresolved, as the other modules' __file__ is
     return roots
 
 

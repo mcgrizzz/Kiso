@@ -193,6 +193,19 @@ def test_a_library_installed_with_anki_is_not_a_clash(tmp_path):
     assert clash.name == "waitress"
 
 
+def test_ankis_own_copies_do_not_clash_behind_a_linked_folder(world, tmp_path, monkeypatch):
+    shared, _, _, module = world
+    (tmp_path / "var" / "site" / "aqt").mkdir(parents=True)
+    try:
+        (tmp_path / "home").symlink_to(tmp_path / "var", target_is_directory=True)   # /home on Fedora Silverblue
+    except OSError:
+        pytest.skip("Windows makes links only for developers")
+    site = tmp_path / "home" / "site"
+    for name in ("anki", "aqt"):
+        monkeypatch.setitem(sys.modules, name, module(site / name, "26.8"))
+    assert runtime.find_clashes(shared, ["pydantic"], modules={"pydantic": module(site / "pydantic", "2.9.0")}) == []
+
+
 def test_the_refusal_names_the_add_on(world, tmp_path):
     _, addons, _, _ = world
     file = str(addons / "1234" / "vendor" / "pydantic" / "__init__.py")
