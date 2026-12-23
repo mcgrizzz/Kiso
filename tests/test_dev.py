@@ -97,6 +97,24 @@ def test_sync_keeps_the_dev_copys_settings_and_user_files(tmp_path):
     assert (dest / "user_files" / "notes.txt").read_text() == "mine"
 
 
+def test_watch_outlives_a_root_file_going_away(tmp_path, monkeypatch, capsys):
+    proj = make_addon(tmp_path)
+    manifest = (tmp_path / "manifest.json").read_text()
+    steps = iter([(tmp_path / "config.json").unlink, (tmp_path / "manifest.json").unlink,
+                  lambda: (tmp_path / "manifest.json").write_text(manifest)])
+
+    def next_step(_seconds):
+        step = next(steps, None)
+        if step is None:
+            raise KeyboardInterrupt
+        step()
+
+    monkeypatch.setattr(sync.time, "sleep", next_step)
+    sync.watch(proj, tmp_path / "installed")
+    lines = [line.split()[0:2] for line in capsys.readouterr().out.splitlines() if line.strip()]
+    assert [line[0] for line in lines] == ["synced", "not", "synced"], lines
+
+
 def test_info_names_the_build_file(tmp_path, monkeypatch, capsys):
     proj = make_addon(tmp_path)
     assert release.info(proj) == {"folder": "demo", "package": "demo", "version": "1.2.3",

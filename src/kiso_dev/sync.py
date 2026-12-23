@@ -90,15 +90,22 @@ def watch(project: Project, dest: Path, every: float = 1.0) -> None:
     """Sync whenever the add-on's package, its root files or Kiso itself change. The include
     folders aren't watched: a change there needs an Anki restart, so it goes with the next sync."""
     roots = [project.package_dir, KISO_SOURCE]
-    extra = [project.root / n for n in project.root_files if (project.root / n).exists()]
-    stamp = (_stamp(*roots), max(p.stat().st_mtime for p in extra))
+
+    def look() -> tuple:
+        extra = [path.stat().st_mtime for n in project.root_files if (path := project.root / n).exists()]
+        return _stamp(*roots), len(extra), max(extra, default=0)
+
+    stamp = look()
     try:
         while True:
             time.sleep(every)
-            current = (_stamp(*roots), max(p.stat().st_mtime for p in extra))
-            if current != stamp:
-                stamp = current
-                sync(project, dest, include=False)
-                print(f"  synced {time.strftime('%H:%M:%S')}")
+            try:
+                current = look()
+                if current != stamp:
+                    stamp = current
+                    sync(project, dest, include=False)
+                    print(f"  synced {time.strftime('%H:%M:%S')}")
+            except OSError as exc:   # a file came or went meanwhile: the next change tries again
+                print(f"  not synced: {exc}")
     except KeyboardInterrupt:
         print()
