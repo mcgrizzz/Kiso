@@ -29,13 +29,13 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
 os.environ["ANKI_SOFTWAREOPENGL"] = "1"
 
-import aqt  # noqa: E402
-from aqt.profiles import ProfileManager  # noqa: E402
-from aqt.qt import QCoreApplication, QEvent, sip  # noqa: E402
+import aqt
+from aqt.profiles import ProfileManager
+from aqt.qt import QCoreApplication, QEvent, sip
 
-from . import notices, vendor  # noqa: E402
-from .bundle import bundle  # noqa: E402
-from .project import find  # noqa: E402
+from . import notices, vendor
+from .bundle import bundle
+from .project import find
 
 notices.install(lambda: "real Anki")
 PROJECT = None
