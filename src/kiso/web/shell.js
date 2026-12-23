@@ -100,7 +100,6 @@ function changed(rerender) {
   call("dirty", dirty);
   if (rerender) render();
   else {
-    // Cheap, so it runs on every edit without rebuilding the page (and losing the field's focus).
     renderNav();
     const actions = document.querySelector(".head-actions");
     if (actions) actions.replaceWith(pageActions());
@@ -195,7 +194,7 @@ function confirmDialog({ title, text = "", yes = "OK", no = "Cancel", danger = f
 async function save() {
   const sent = clone(draft);
   const res = await call("save", sent);
-  if (res.errors || "error" in res) {   // error: op_save itself raised
+  if (res.errors || "error" in res) {
     const err = res.errors ? res.errors[0] : { message: `Couldn't save: ${res.error}` };
     document.getElementById("errors").textContent = err.message;
     if (Kiso.options.onSaveError) Kiso.options.onSaveError(err);
@@ -205,7 +204,7 @@ async function save() {
     if (el) el.focus();
     return false;
   }
-  const edited = !same(draft, sent);   // while it was being saved
+  const edited = !same(draft, sent);
   saved = clone(res.cfg);
   if (!edited) draft = clone(res.cfg);
   changed(!edited);
@@ -227,7 +226,7 @@ window.askClose = () => {
                     onclick: async (e) => {
         const prompt = e.target.closest(".overlay");
         if (await save()) call("close");
-        else prompt.remove();   // it covers the error and the field
+        else prompt.remove();
       } }, "Save"))));
 };
 
@@ -238,7 +237,6 @@ window.askClose = () => {
 // add, delete or save. Python grabs the dialog at each step; nothing here is ever saved.
 
 Kiso.shots = {
-  // only: one tour by name, alone (kiso shots --tour); a tour that isn't a page's runs only so.
   async run(only = null) {
     const errors = [];
     const start = page;

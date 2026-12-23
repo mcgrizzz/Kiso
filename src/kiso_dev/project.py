@@ -25,7 +25,7 @@ from typing import List
 
 if sys.version_info >= (3, 11):
     import tomllib
-else:   # pragma: no cover
+else:
     import tomli as tomllib
 
 
@@ -49,12 +49,10 @@ class Project:
 
     @property
     def bundle_dir(self) -> Path:
-        """Where Kiso is bundled: inside the inner package, imported relatively."""
         return self.package_dir / "_kiso"
 
     @property
     def include_dirs(self) -> List[Path]:
-        """Folders shipped beside the package: `include`, and lib/ when the add-on vendors."""
         names = list(self.include) + (["lib"] if self.vendor and "lib" not in self.include else [])
         return [self.root / name for name in names]
 
@@ -82,7 +80,6 @@ class Project:
 
 
 def find(start: Path = None) -> Project:
-    """The project whose pyproject.toml is at `start` or the nearest folder above it."""
     here = (start or Path.cwd()).resolve()
     for folder in [here, *here.parents]:
         path = folder / "pyproject.toml"

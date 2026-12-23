@@ -66,10 +66,10 @@ def test_the_bundles_version_follows_kisos_contents_not_their_times(tmp_path):
     source = tmp_path / "hooks.py"
     source.write_text("1")
     before = bundle.stamp(tmp_path)
-    os.utime(source, (1, 1))   # as in another checkout of the same Kiso
+    os.utime(source, (1, 1))
     assert bundle.stamp(tmp_path) == before
     source.write_text("2")
-    os.utime(source, (1, 1))   # as when edited twice within a second
+    os.utime(source, (1, 1))
     assert bundle.stamp(tmp_path) != before
 
 
@@ -123,7 +123,7 @@ def test_sync_takes_away_a_module_deleted_from_the_package(tmp_path):
 
 def test_sync_goes_where_kiso_addon_dir_says(tmp_path, monkeypatch):
     proj = make_addon(tmp_path)
-    monkeypatch.setattr(sync.glob, "glob", lambda _pattern: [])   # never this computer's real Anki
+    monkeypatch.setattr(sync.glob, "glob", lambda _pattern: [])
     monkeypatch.setattr(sync.os.path, "expanduser", lambda _path: str(tmp_path / "none"))
     monkeypatch.setattr(sync.os.path, "expandvars", lambda _path: str(tmp_path / "none"))
     monkeypatch.setenv("KISO_ADDON_DIR", str(tmp_path / "mine"))

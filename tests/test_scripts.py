@@ -1,5 +1,3 @@
-"""The scripts that run outside Python: the release workflow's last step, and the AnkiWeb userscript."""
-
 import json
 import os
 import shutil

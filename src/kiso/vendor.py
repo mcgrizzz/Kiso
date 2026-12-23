@@ -6,8 +6,7 @@
 sys.modules wins over sys.path: a library another add-on imported first stays in use for the
 whole session, whatever this add-on bundles. Usually that's harmless; for a library the add-on
 can't run on at another version it isn't, so find_clashes() reports each one, and refusal() says
-which add-on to disable instead of a traceback. Standard library only: this runs before any
-vendored library is imported.
+which add-on to disable instead of a traceback.
 """
 
 from __future__ import annotations
@@ -38,7 +37,6 @@ class Clash(NamedTuple):
 
 
 def bundled_versions(shared: Path) -> Dict[str, str]:
-    """{package: version} from the .dist-info folders in lib/shared."""
     out = {}
     for entry in shared.glob("*.dist-info"):
         name, _, version = entry.name[:-len(".dist-info")].partition("-")
@@ -47,7 +45,6 @@ def bundled_versions(shared: Path) -> Dict[str, str]:
 
 
 def anki_roots() -> List[str]:
-    """Where Anki's own Python packages live: its copies are the normal environment, not clashes."""
     roots = []
     for name in ("anki", "aqt"):
         file = getattr(sys.modules.get(name), "__file__", None)
@@ -86,7 +83,6 @@ def find_clashes(shared: Path, critical: Iterable[str] = (), roots: Optional[Ite
 
 
 def addon_folder(file: str, addons_root: str) -> Optional[str]:
-    """The add-on folder a module file lives in, if it is under addons21."""
     try:
         relative = Path(file).resolve().relative_to(Path(addons_root).resolve())
     except ValueError:

@@ -1,13 +1,3 @@
-"""Running new code without restarting Anki, for development.
-
-`kiso sync` copies an add-on into Anki's add-ons folder and leaves a DEV_WATCH
-file there. With that file present, DevWatch notices each sync and reloads the
-add-on's inner package. Real installs never have the file.
-
-It also picks up requests other dev commands leave beside it (`kiso shots` leaves
-DEV_SHOTS): each is read, removed and handed to its handler, once.
-"""
-
 from __future__ import annotations
 
 import sys
@@ -20,7 +10,6 @@ WATCHED = (".py", ".js", ".css", ".html", ".json")
 
 
 def source_stamp(folder: Path) -> Set[Tuple[Path, int, int]]:
-    """Each of a package's files with its size and time: a cheap change signal."""
     stamp = set()
     for path in folder.rglob("*"):
         if path.suffix in WATCHED:
@@ -33,7 +22,6 @@ def source_stamp(folder: Path) -> Set[Tuple[Path, int, int]]:
 
 
 def purge(package: str) -> int:
-    """Forget a package and its submodules, so the next import reads them from disk."""
     names = [n for n in list(sys.modules) if n == package or n.startswith(package + ".")]
     for name in names:
         del sys.modules[name]
@@ -41,10 +29,6 @@ def purge(package: str) -> int:
 
 
 class DevWatch:
-    """Polls a package folder and calls on_change() once it changes and then
-    holds still for a tick (a sync rewrites the whole tree; reloading mid-copy
-    would import half of it)."""
-
     def __init__(self, folder: Path, on_change: Callable[[], None],
                  requests: Optional[Dict[str, Callable[[str], None]]] = None):
         self.folder = folder

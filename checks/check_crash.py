@@ -25,7 +25,7 @@ def launch():
         if LAUNCH == "after":
             until(app, lambda: asked, 5, "the user wasn't told the add-on was held back")
             assert guarded.held_back and guarded.feature is None and "closed Anki unexpectedly" in asked[0], asked
-            guarded._profile_open()   # as when the user switches profiles
+            guarded._profile_open()
             pump(app, 0.3)
             assert len(asked) == 1, "the offer came back"
             print("HELD BACK", flush=True)
@@ -51,7 +51,7 @@ def main():
         code, out = run_launch("after")
         assert code == 0 and "HELD BACK" in out, out[-3000:]
         log = (Path(base) / "logs" / "addons" / "kisocheck" / "kisocheck.log").read_text(encoding="utf-8")
-        assert "wasn't started" in log and "in _start" in log, log[-2000:]   # the stack, from Anki's crash.log
+        assert "wasn't started" in log and "in _start" in log, log[-2000:]
         print("PASS: the next launch leaves it off, offers to start it anyway, and logs the crash's stack.")
         code, out = run_launch("after")
         assert code == 0 and "HELD BACK" in out, "declining once let the crashing code start again: " + out[-3000:]

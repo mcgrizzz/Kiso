@@ -247,7 +247,7 @@
     return same;
   }
 
-  const loaded = new WeakMap();   // each form's description as AnkiWeb sent it, before filling replaces it
+  const loaded = new WeakMap();
 
   function panel(key, form, note = "") {
     document.getElementById("awuh-panel")?.remove();
@@ -333,8 +333,7 @@
     setTimeout(() => box.remove(), 8000);
   }
 
-  // AnkiWeb is a single-page app: watch for the form on each page it shows. A page
-  // with an add-on's id first takes a new add-on's waiting link.
+  // AnkiWeb is a single-page app: watch for the form on each page it shows.
   let shown = null;
   let claimed = null;
   setInterval(() => {

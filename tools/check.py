@@ -30,7 +30,6 @@ def found(pattern: str, leave_out: frozenset = frozenset()) -> list:
 
 
 def other_kiso(name: str) -> str:
-    """Why the package this Python imports, which is what the tests run, isn't this checkout's; empty if it is."""
     folders = Path(importlib.util.find_spec(name).origin).parent, ROOT / "src" / name
     installed, ours = ({p.relative_to(root): p.read_bytes() for p in root.rglob("*")
                         if p.is_file() and "__pycache__" not in p.parts} for root in folders)

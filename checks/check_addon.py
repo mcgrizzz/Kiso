@@ -43,7 +43,7 @@ def check(app, shots, base):
     manager.toggleEnabled("kisocheck", False)
     manager.toggleEnabled("kisocheck", True)
     assert calls == [("toggle", False), ("toggle", True)], calls
-    module.addon._profile_open()   # as when the user switches profiles
+    module.addon._profile_open()
     logging.getLogger("kisocheck_other").warning("from the other logger")
     log = (base / "logs" / "addons" / "kisocheck" / "kisocheck.log").read_text(encoding="utf-8")
     assert "broken settings" in log and log.count("from the other logger") == 1, log

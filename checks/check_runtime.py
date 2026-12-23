@@ -205,7 +205,7 @@ def check_crash_guard(app):
     assert len(starts) == 3 and not addon.held_back
     until(app, lambda: not mark.exists(), 5)
     addon.held_back = True
-    aqt.utils.askUser = lambda text, **kw: bool(addon.reload())   # new code arrives while the question is open
+    aqt.utils.askUser = lambda text, **kw: bool(addon.reload())
     try:
         addon._offer_start()
     finally:

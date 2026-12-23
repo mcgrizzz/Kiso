@@ -1,17 +1,3 @@
-"""Screenshots of an add-on's settings as Anki shows them, for reviewing the UI (dev only).
-
-`kiso shots` leaves a DEV_SHOTS request in a synced add-on's folder; only dev copies
-(with DEV_WATCH) look for it. The add-on's dev watch hands it to start(): the settings
-open in a fresh dialog, and the page walks every page, scrolled from top to bottom,
-running the add-on's own tour where it has one (shell.js, Kiso.shots; Kiso.setup's
-`shots`). Each step is a grab of the dialog as Qt draws it: Anki's fonts, theme and
-the user's own pictures. It runs at the dialog's saved size, then narrow (or at one size
-asked for, and only one named tour: `kiso shots --tour NAME --size WxH`). Nothing is
-saved, the dialog closes at its saved size, and a settings window already open is left
-alone (the run refuses). The grabs land in kiso_shots/<id>/ beside the request, with
-done.json listing them and any errors.
-"""
-
 from __future__ import annotations
 
 import json
@@ -37,8 +23,6 @@ def slug(text: Any, limit: int = 40) -> str:
 
 
 def start(mw: Any, open_settings: Optional[Callable[[], None]], request: str, base: Path, log: Any) -> "Run":
-    """Begin a run for a request's text (JSON: {"id", "narrow"?, "tour"?, "size"?: [w, h]});
-    returns at once."""
     from aqt.qt import QTimer
 
     try:
@@ -128,7 +112,6 @@ class Run:
         self.tag, size = self.sizes.pop(0)
         if size:
             self.dlg.resize(*size)
-        # Time for the page to lay itself out at the new size.
         QTimer.singleShot(500, lambda: None if self.done else self.dlg.kiso_web.eval(
             f"Kiso.shots.run({json.dumps(self.tour)})"))
 
@@ -162,7 +145,7 @@ class Run:
         if self.dlg is not None:
             try:
                 self.dlg.kiso_bridge.shooter = None
-                self.dlg.resize(*self.size)          # it remembers the size it closes at
+                self.dlg.resize(*self.size)
                 self.dlg.kiso_bridge.dirty = False
                 self.dlg.reject()
             except RuntimeError:   # already gone

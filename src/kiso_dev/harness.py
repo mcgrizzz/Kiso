@@ -69,7 +69,6 @@ def js(app, web, code, seconds=10):
 
 
 def close_logs(base: Path) -> None:
-    """Close the log files Anki opened in the temporary profile, so it can be deleted."""
     import logging
 
     for logger in [logging.getLogger(), *logging.Logger.manager.loggerDict.values()]:
@@ -144,7 +143,7 @@ def run(check, description, profile="KisoCheck", size=(1280, 800)):
         sys.excepthook = exception_hook
         try:
             until(app, lambda: aqt.mw.col is not None and aqt.mw.state == "deckBrowser")
-            notices.install(lambda: "real Anki")   # again, for modules Anki and the add-on loaded since
+            notices.install(lambda: "real Anki")
             aqt.mw.resize(*size)
             pump(app, 0.5)
             try:

@@ -27,7 +27,6 @@ def info(project: Project) -> Dict[str, str]:
 
 
 def check_tag(project: Project, tag: str) -> str:
-    """The version a release tag names, if it's the project's; otherwise stop with why."""
     if not TAG.fullmatch(tag):
         raise SystemExit(f"Release tag {tag!r} isn't a version such as v1.2.3.")
     if tag[1:] != project.version:

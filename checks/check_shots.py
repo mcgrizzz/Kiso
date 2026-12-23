@@ -40,7 +40,7 @@ def check(app, shots, base):
     module.addon._settings = open_settings
     dest = module.addon.base
     (dest / "DEV_WATCH").touch()
-    module.addon._profile_open()   # starts the dev watch
+    module.addon._profile_open()
 
     def ask(run_id, **options):
         out = command.request(dest, run_id=run_id, **options)

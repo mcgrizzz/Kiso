@@ -4,9 +4,6 @@ The page is Kiso's shell (web/shell.*: sidebar, footer with Save and Cancel,
 unsaved-change tracking, per-page Revert and Restore defaults, asking before
 closing with unsaved edits, error messages that jump to their field) plus the
 add-on's own pages, registered with Kiso.setup() in its script.
-
-The bridge works on plain dicts and takes its Qt side effects as callables, so
-it can be tested headless; the dialog keeps its aqt imports local.
 """
 
 from __future__ import annotations

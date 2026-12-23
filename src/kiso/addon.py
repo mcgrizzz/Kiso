@@ -67,7 +67,7 @@ class Addon:
         self.watch: Optional[devreload.DevWatch] = None
         self.stop_timeout = 30.0
         self._waiting: Any = None
-        self._stopping: Optional[Callable[[], bool]] = None   # kept after a timeout: the old code still runs
+        self._stopping: Optional[Callable[[], bool]] = None
         self.guard = crashguard.Guard(self.base)
         self.held_back = False
         atexit.register(self.guard.settled)
@@ -81,7 +81,6 @@ class Addon:
         self.start()
         guard(self._export_web, self.log, "Web exports")()
         if self._settings:
-            # Registered at import time so it works even if the feature failed to start.
             mw.addonManager.setConfigAction(self.module, self.open_settings)
             if self._menu:
                 from aqt.qt import QAction
@@ -104,7 +103,6 @@ class Addon:
         code = crashguard.fingerprint([self.base / self.inner], [self.base / "__init__.py"])
         if not anyway and self.guard.crashed_before(code):
             self.feature, self.held_back = None, True
-            # Logged once the profile is open: the log file isn't attached yet at launch.
             self._held_note = (f"{self.module} wasn't started: Anki closed unexpectedly while this same code was "
                                "starting. " + crashguard.last_crash(self.mw.pm.base))
             return
@@ -130,7 +128,7 @@ class Addon:
         name = self.mw.addonManager.addonName(self.module)
         if askUser(f"{name} closed Anki unexpectedly the last time it started, so it hasn't been started this "
                    "time. It will start as usual once it's updated.\n\nStart it now anyway?",
-                   parent=self.mw, title=name, defaultno=True) and self.held_back:   # a dev sync may have started it
+                   parent=self.mw, title=name, defaultno=True) and self.held_back:
             self.start(anyway=True)
             self._export_web()
             self._config()
@@ -180,7 +178,6 @@ class Addon:
             self.log.info("Dev watch active")
 
     def _shots(self, request: str) -> None:
-        # The module as it is now: a reload since this watch started may have changed it.
         shots = importlib.import_module(__package__ + ".shots")
         shots.start(self.mw, self._settings, request, self.base, self.log)
 
@@ -209,7 +206,7 @@ class Addon:
             report(message)
 
         self._waiting = wait_until(
-            self.mw, self._stopping,   # a failing check counts as not stopped yet
+            self.mw, self._stopping,
             guard(lambda: finished(self._load()), self.log, "Reload"), timeout=self.stop_timeout,
             on_timeout=guard(lambda: finished(f"reload failed: the old code didn't stop within "
                                               f"{self.stop_timeout:g} s; restart Anki"), self.log, "Reload"))

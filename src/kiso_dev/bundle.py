@@ -1,10 +1,3 @@
-"""Copying Kiso into an add-on (`<package>/_kiso/`), from the Kiso installed in this environment.
-
-The copy is generated, never committed: .gitignore it, and leave it out of
-lint. Pin the expected version in [tool.kiso] kiso = "0.1"; a mismatch stops the
-bundle rather than quietly shipping something else.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -17,7 +10,6 @@ import kiso
 from .project import Project
 
 SOURCE = Path(kiso.__file__).resolve().parent
-# An absolute import would reach for whichever Kiso another add-on loaded first.
 _ABSOLUTE = re.compile(r"^\s*(from|import)\s+kiso(_dev)?(\.|\s|$)", re.M)
 
 
@@ -36,7 +28,6 @@ def stamp(source: Path = SOURCE) -> str:
 
 
 def bundle(project: Project, quiet: bool = False) -> bool:
-    """Copy Kiso in if what's there is missing or different. Returns whether it copied."""
     if project.kiso and not kiso.__version__.startswith(project.kiso):
         raise SystemExit(f"{project.package} expects Kiso {project.kiso}, but {kiso.__version__} is installed")
     target = project.bundle_dir

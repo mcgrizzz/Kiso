@@ -1,11 +1,3 @@
-"""Copying an add-on into an installed Anki's addons21/<folder> for live development.
-
-The copy gets a DEV_WATCH file, so a running Anki notices each sync and
-reloads the add-on by itself. The first sync, and changes to the root
-__init__.py, still need an Anki restart. The copy is listed under the project's
-dev_name. user_files and the settings in meta.json are left alone.
-"""
-
 from __future__ import annotations
 
 import glob
@@ -52,14 +44,12 @@ def _name_dev_copy(project: Project, dest: Path) -> None:
     meta = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     if meta.get("name") != project.dev_name:
         meta["name"] = project.dev_name
-        whole = path.with_name("meta.json.new")   # a failed write must not cost the settings in meta.json
+        whole = path.with_name("meta.json.new")
         whole.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         os.replace(whole, path)
 
 
 def sync(project: Project, dest: Path, include: bool = True) -> None:
-    """With `include`, the include folders are copied too, each only if it differs from the
-    installed one (they're vendored libraries, and Anki loads them once per session)."""
     bundle(project, quiet=True)
     vendor.ensure(project)
     dest.mkdir(parents=True, exist_ok=True)
@@ -77,8 +67,7 @@ def sync(project: Project, dest: Path, include: bool = True) -> None:
 
 
 def _same(folder: Path, copy: Path) -> bool:
-    """The files _copy_tree takes have the same contents in both. Times can't tell: a changed
-    file can keep its time, and some drives round it."""
+    """Times can't tell: a changed file can keep its time, and some drives round it."""
     ours, theirs = ({p.relative_to(root): p for p in root.rglob("*")
                      if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"} for root in (folder, copy))
     return ours.keys() == theirs.keys() and all(ours[n].read_bytes() == theirs[n].read_bytes() for n in ours)
@@ -89,8 +78,6 @@ def _stamp(files: Iterable[Path]) -> set:
 
 
 def watch(project: Project, dest: Path, every: float = 1.0) -> None:
-    """Sync whenever the add-on's package, its root files or Kiso itself change. The include
-    folders aren't watched: a change there needs an Anki restart, so it goes with the next sync."""
     roots = [project.package_dir, KISO_SOURCE]
 
     def look() -> set:
@@ -108,7 +95,6 @@ def watch(project: Project, dest: Path, every: float = 1.0) -> None:
                     stamp = current
                     sync(project, dest, include=False)
                     print(f"  synced {time.strftime('%H:%M:%S')}")
-            # A file came or went, or was saved half-edited: the next change tries again.
             except (OSError, ValueError, SystemExit) as exc:
                 print(f"  not synced: {exc}")
     except KeyboardInterrupt:
