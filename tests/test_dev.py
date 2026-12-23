@@ -146,6 +146,18 @@ def test_sync_keeps_the_dev_copys_settings_and_user_files(tmp_path):
     assert (dest / "user_files" / "notes.txt").read_text() == "mine"
 
 
+def test_sync_never_replaces_user_files_the_project_ships(tmp_path):
+    proj = make_addon(tmp_path / "src", extra='include = ["user_files"]\n')
+    (proj.root / "user_files").mkdir()
+    (proj.root / "user_files" / "README.txt").write_text("Your files go here.")
+    dest = tmp_path / "addons21" / "demo"
+    sync.sync(proj, dest)
+    assert (dest / "user_files" / "README.txt").is_file()
+    (dest / "user_files" / "notes.txt").write_text("mine")
+    sync.sync(proj, dest)
+    assert (dest / "user_files" / "notes.txt").read_text() == "mine"
+
+
 def test_a_failed_write_keeps_the_dev_copys_settings(tmp_path, monkeypatch):
     proj = make_addon(tmp_path)
     meta = tmp_path / "meta.json"

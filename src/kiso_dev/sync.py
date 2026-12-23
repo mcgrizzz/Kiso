@@ -55,6 +55,8 @@ def sync(project: Project, dest: Path, include: bool = True) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     _copy_tree(project.package_dir, dest / project.package)
     for folder in project.include_dirs if include else []:
+        if folder.name == "user_files" and (dest / "user_files").exists():
+            continue
         if folder.is_dir() and not _same(folder, dest / folder.name):
             _copy_tree(folder, dest / folder.name)
     for name in project.root_files:
