@@ -60,7 +60,16 @@ def test_pythons_cache_files_dont_change_the_bundles_version(tmp_path):
     later = (tmp_path / "hooks.py").stat().st_mtime + 60
     os.utime(cached, (later, later))
     assert bundle.stamp(tmp_path) == before
-    os.utime(tmp_path / "hooks.py", (later, later))
+
+
+def test_the_bundles_version_follows_kisos_contents_not_their_times(tmp_path):
+    source = tmp_path / "hooks.py"
+    source.write_text("1")
+    before = bundle.stamp(tmp_path)
+    os.utime(source, (1, 1))   # as in another checkout of the same Kiso
+    assert bundle.stamp(tmp_path) == before
+    source.write_text("2")
+    os.utime(source, (1, 1))   # as when edited twice within a second
     assert bundle.stamp(tmp_path) != before
 
 

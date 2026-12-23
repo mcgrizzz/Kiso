@@ -7,6 +7,7 @@ bundle rather than quietly shipping something else.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 from pathlib import Path
@@ -27,13 +28,15 @@ def check_relative(source: Path = SOURCE) -> None:
 
 
 def stamp(source: Path = SOURCE) -> str:
-    newest = max(p.stat().st_mtime for p in source.rglob("*")
-                 if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
-    return f"{kiso.__version__} {int(newest)}"
+    digest = hashlib.sha256()
+    for path in sorted(source.rglob("*")):
+        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
+            digest.update(f"{path.relative_to(source).as_posix()} {path.stat().st_size}\n".encode() + path.read_bytes())
+    return f"{kiso.__version__} {digest.hexdigest()[:16]}"
 
 
 def bundle(project: Project, quiet: bool = False) -> bool:
-    """Copy Kiso in if what's there is missing or older. Returns whether it copied."""
+    """Copy Kiso in if what's there is missing or different. Returns whether it copied."""
     if project.kiso and not kiso.__version__.startswith(project.kiso):
         raise SystemExit(f"{project.package} expects Kiso {project.kiso}, but {kiso.__version__} is installed")
     target = project.bundle_dir
