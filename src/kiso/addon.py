@@ -105,7 +105,7 @@ class Addon:
         if not anyway and self.guard.crashed_before(code):
             self.feature, self.held_back = None, True
             self.log.error("%s wasn't started: Anki closed unexpectedly while this same code was starting. %s",
-                           self.module, crashguard.last_crash(self.mw.pm.base))
+                           self.module, crashguard.last_crash(self.mw.pm.base, self.guard.mark))
             return
         self.held_back = False
         token = self.guard.starting(code)

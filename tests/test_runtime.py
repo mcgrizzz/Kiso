@@ -1,6 +1,7 @@
 import ast
 import json
 import logging
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -313,10 +314,15 @@ def test_the_last_crash_is_the_thread_that_crashed(tmp_path):
         "Windows fatal exception: access violation\n\nThread 0x2 (most recent call first):\n  File \"other.py\"\n\n"
         "Current thread 0x3 (most recent call first):\n  File \"addon.py\", line 9 in start\n  File \"main.py\"\n\n"
         "Extension modules: x\n")
-    got = crashguard.last_crash(tmp_path)
+    mark = tmp_path / crashguard.MARK
+    mark.write_text("")
+    os.utime(mark, (1000, 1000))
+    got = crashguard.last_crash(tmp_path, mark)
     assert "addon.py" in got and "main.py" in got and "old.py" not in got and "other.py" not in got
     assert "Extension" not in got
-    assert "can't be read" in crashguard.last_crash(tmp_path / "missing")
+    assert "can't be read" in crashguard.last_crash(tmp_path / "missing", mark)
+    os.utime(tmp_path / "crash.log", (900, 900))
+    assert "no stack for it" in crashguard.last_crash(tmp_path, mark), "an older crash was blamed"
 
 
 def test_reload_retries_a_stop_check_that_raises(monkeypatch, caplog, tmp_path):

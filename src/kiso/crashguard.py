@@ -33,11 +33,14 @@ def fingerprint(folders: Iterable[Path], files: Iterable[Path] = ()) -> str:
     return digest.hexdigest()
 
 
-def last_crash(anki_base) -> str:
+def last_crash(anki_base, mark: Path) -> str:
     """The thread that crashed, from the last crash in Anki's crash.log (Anki points Python's
-    faulthandler there), for the add-on's log."""
+    faulthandler there), if there was one since the start that left `mark`."""
     try:
-        text = (Path(anki_base) / "crash.log").read_text(encoding="utf-8", errors="replace")
+        log = Path(anki_base) / "crash.log"
+        if log.stat().st_mtime < mark.stat().st_mtime:
+            return "Anki's crash.log has no stack for it."
+        text = log.read_text(encoding="utf-8", errors="replace")
     except (OSError, TypeError):
         return "Anki's crash.log can't be read."
     start = max(text.rfind("Fatal Python error"), text.rfind("Windows fatal exception"))
