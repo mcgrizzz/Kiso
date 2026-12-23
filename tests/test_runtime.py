@@ -294,3 +294,22 @@ def test_reload_retries_a_stop_check_that_raises(monkeypatch, caplog, tmp_path):
     assert app.reload().startswith("reloading once")
     assert "Stop check failed" in caplog.text and "still stopping" in caplog.text
     assert app.reload().startswith("a reload is already waiting")
+
+
+def test_install_goes_on_when_web_exports_fail(monkeypatch, caplog, tmp_path):
+    from kiso import addon
+
+    def broken():
+        raise RuntimeError("no exports")
+
+    actions = []
+    manager = SimpleNamespace(setConfigAction=lambda *args: actions.append("settings"),
+                              setConfigUpdatedAction=lambda *args: actions.append("config"))
+    monkeypatch.setattr(aqt, "mw", SimpleNamespace(addonManager=manager))
+    monkeypatch.setattr(aqt.gui_hooks, "profile_did_open", FakeHook())
+    monkeypatch.setitem(sys.modules, "demo_addon", SimpleNamespace(__file__=str(tmp_path / "__init__.py")))
+    app = addon.Addon("demo_addon", inner="demo", start=object, settings=lambda: None, web_exports=broken)
+    monkeypatch.setattr(app, "start", lambda: None)
+    app.install()
+    assert actions == ["settings", "config"] and len(aqt.gui_hooks.profile_did_open) == 1
+    assert "no exports" in caplog.text

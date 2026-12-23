@@ -76,7 +76,7 @@ class Addon:
 
         mw = self.mw
         self.start()
-        self._export_web()
+        guard(self._export_web, self.log, "Web exports")()
         if self._settings:
             # Registered at import time so it works even if the feature failed to start.
             mw.addonManager.setConfigAction(self.module, self.open_settings)
