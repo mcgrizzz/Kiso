@@ -1,4 +1,5 @@
 import json
+import sys
 import types
 import zipfile
 
@@ -59,6 +60,24 @@ def test_vendoring_unpacks_the_pinned_wheels_with_their_licences(tmp_path):
     assert not vendor.current(proj)
 
 
+def test_a_packages_own_data_and_dist_info_folders_are_kept(tmp_path):
+    proj = make_addon(tmp_path)
+    inner = {"example/__init__.py": "", "example/test.data/table.txt": "t", "example/_vendor/x-1.dist-info/METADATA": "m"}
+    wheel(proj.wheel_cache, files={**inner, "example-1.0.dist-info/METADATA": "m", "example-1.0.data/scripts/run": "s"})
+    vendor.vendor(proj, offline=True)
+    assert {p.relative_to(proj.vendor_dir).as_posix() for p in proj.vendor_dir.rglob("*") if p.is_file()} == set(inner)
+
+
+def test_a_manifest_an_earlier_kiso_wrote_is_still_current(tmp_path):
+    proj = make_addon(tmp_path)
+    wheel(proj.wheel_cache)
+    vendor.vendor(proj, offline=True)
+    proj.vendor_manifest.write_text(   # written by ed4fad1
+        '[\n  {\n    "name": "example",\n    "version": "1.0",\n    "wheel": "example-1.0-py3-none-any.whl",\n'
+        '    "sha256": "0"\n  }\n]\n')
+    assert vendor.current(proj)
+
+
 def test_a_missing_vendored_file_is_put_back(tmp_path, monkeypatch):
     proj = make_addon(tmp_path)
     cached = wheel(proj.wheel_cache)
@@ -79,15 +98,20 @@ def test_an_interrupted_vendoring_starts_over(tmp_path, monkeypatch):
     wheel(proj.wheel_cache)
     vendor.vendor(proj, offline=True)
 
+    unpack = vendor.unpack
+
     def interrupted(wheel, dest):
+        unpack(wheel, dest)
         (dest / "example.py").write_text("VERS")
-        (dest / "extra.py").write_text("")
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
         patch.setattr(vendor, "unpack", interrupted)
         with pytest.raises(KeyboardInterrupt):
             vendor.vendor(proj, offline=True)
+    assert not vendor.current(proj)
+    vendor.vendor(proj, offline=True)
+    proj.vendor_manifest.write_text('[{"name"')
     assert not vendor.current(proj)
 
 
@@ -140,15 +164,23 @@ def test_add_to_path_puts_lib_shared_first(world, monkeypatch):
     shared, *_ = world
     monkeypatch.setattr("sys.path", ["elsewhere"])
     assert runtime.add_to_path(shared.parent.parent) == shared
-    import sys
     assert sys.path[0] == str(shared)
 
 
 def test_a_critical_library_at_another_version_blocks(world):
     shared, addons, anki, module = world
     modules = {"pydantic": module(addons / "1234" / "vendor" / "pydantic", "2.9.0")}
-    [clash] = runtime.find_clashes(shared, ["pydantic"], [str(anki)], modules)
+    [clash] = runtime.find_clashes(shared, critical=("pydantic",), roots=[str(anki)], modules=modules)
     assert (clash.name, clash.version, clash.bundled, clash.blocks) == ("pydantic", "2.9.0", "1.10.22", True)
+
+
+def test_a_library_without_a_licence_file_still_has_a_version(tmp_path):
+    proj = make_addon(tmp_path)
+    wheel(proj.wheel_cache, files={"example.py": "", "example-1.0.dist-info/METADATA": "metadata"})
+    vendor.vendor(proj, offline=True)
+    loaded = types.SimpleNamespace(__file__="/addons21/1234/example.py", __version__="1.0")
+    [clash] = runtime.find_clashes(proj.vendor_dir, critical=("example",), roots=[], modules={"example": loaded})
+    assert clash.bundled == "1.0" and not clash.blocks
 
 
 def test_same_versions_other_libraries_and_ankis_own_copies_do_not_block(world):
@@ -161,6 +193,28 @@ def test_same_versions_other_libraries_and_ankis_own_copies_do_not_block(world):
     clashes = runtime.find_clashes(shared, ["fastapi", "pydantic"], [str(anki)], modules)
     assert {c.name for c in clashes} == {"fastapi", "attrs"} and not any(c.blocks for c in clashes)
     assert runtime.find_clashes(shared, [], [str(anki)], {"pydantic": module(shared / "pydantic", "1.10.22")}) == []
+
+
+def test_a_library_installed_with_anki_is_not_a_clash(tmp_path):
+    import aqt.mediasrv  # noqa: F401  (loads waitress, one of Anki's own libraries)
+
+    (tmp_path / "waitress").mkdir()
+    assert "waitress" in sys.modules and runtime.find_clashes(tmp_path, ["waitress"]) == []
+    [clash] = runtime.find_clashes(tmp_path, ["waitress"], roots=[])
+    assert clash.name == "waitress"
+
+
+def test_ankis_own_copies_do_not_clash_behind_a_linked_folder(world, tmp_path, monkeypatch):
+    shared, _, _, module = world
+    (tmp_path / "var" / "site" / "aqt").mkdir(parents=True)
+    try:
+        (tmp_path / "home").symlink_to(tmp_path / "var", target_is_directory=True)   # /home on Fedora Silverblue
+    except OSError:
+        pytest.skip("Windows makes links only for developers")
+    site = tmp_path / "home" / "site"
+    for name in ("anki", "aqt"):
+        monkeypatch.setitem(sys.modules, name, module(site / name, "26.8"))
+    assert runtime.find_clashes(shared, ["pydantic"], modules={"pydantic": module(site / "pydantic", "2.9.0")}) == []
 
 
 def test_the_refusal_names_the_add_on(world, tmp_path):

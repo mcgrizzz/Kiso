@@ -14,7 +14,7 @@ from typing import Iterable
 def attach_to_anki(module: str, logger: logging.Logger, level: int = logging.INFO,
                    also: Iterable[str] = ()) -> None:
     """Send `logger` (and the loggers named in `also`, such as a web server's) to
-    the add-on's log file. Call once a profile is open: Anki sets the file up by then."""
+    the add-on's log file. Anki has it by the time it loads add-ons."""
     from aqt import mw
 
     handlers = mw.addonManager.get_logger(module).handlers

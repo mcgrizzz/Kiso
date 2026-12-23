@@ -1,8 +1,6 @@
 name: CI
 
-# Kiso itself: lint and tests on the newest Anki and on the oldest Kiso supports, and the
-# real-Anki checks on its stand-in add-on, on Linux and Windows (some crashes are Windows-only).
-# The setup action is used from this checkout. The tools come from pyproject.toml's `dev`, as a developer's do,
+# The tools come from pyproject.toml's `dev`, as a developer's do,
 # but Kiso isn't installed with -e: a file its package leaves out must fail here.
 
 on:

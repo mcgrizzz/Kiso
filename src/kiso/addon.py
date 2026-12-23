@@ -30,6 +30,7 @@ the function, so a reload's purge brings in the new code.
 from __future__ import annotations
 
 import atexit
+import importlib
 import logging
 import traceback
 from pathlib import Path
@@ -62,10 +63,11 @@ class Addon:
         self._on_config, self._on_toggle, self._after_reload = on_config, on_toggle, after_reload
         self._web_exports, self._log_also = web_exports, log_also
         self.feature: Any = None
+        self._start_error = ""
         self.watch: Optional[devreload.DevWatch] = None
         self.stop_timeout = 30.0
         self._waiting: Any = None
-        self._stopping: Optional[Callable[[], bool]] = None   # kept after a timeout: the old code still runs
+        self._stopping: Optional[Callable[[], bool]] = None
         self.guard = crashguard.Guard(self.base)
         self.held_back = False
         atexit.register(self.guard.settled)
@@ -76,10 +78,10 @@ class Addon:
         from aqt import gui_hooks
 
         mw = self.mw
+        guard(attach_to_anki, self.log, "Attaching Anki's add-on log")(self.module, self.log)
         self.start()
         guard(self._export_web, self.log, "Web exports")()
         if self._settings:
-            # Registered at import time so it works even if the feature failed to start.
             mw.addonManager.setConfigAction(self.module, self.open_settings)
             if self._menu:
                 from aqt.qt import QAction
@@ -102,16 +104,20 @@ class Addon:
         code = crashguard.fingerprint([self.base / self.inner], [self.base / "__init__.py"])
         if not anyway and self.guard.crashed_before(code):
             self.feature, self.held_back = None, True
-            # Logged once the profile is open: the log file isn't attached yet at launch.
-            self._held_note = (f"{self.module} wasn't started: Anki closed unexpectedly while this same code was "
-                               "starting. " + crashguard.last_crash(self.mw.pm.base))
+            self.log.error("%s wasn't started: Anki closed unexpectedly while this same code was starting. %s",
+                           self.module, crashguard.last_crash(self.mw.pm.base, self.guard.mark))
             return
         self.held_back = False
         token = self.guard.starting(code)
+        self._start_error = ""
         try:
+            # After a reload's purge, the root module still has the old package as an attribute, which is what
+            # `from . import <inner>` finds. Importing it here puts the new one there.
+            importlib.import_module(f"{self.module}.{self.inner}")
             self.feature = self._start()
         except Exception:
             self.feature = None
+            self._start_error = traceback.format_exc()
             self.log.exception("%s failed to start", self.module)
         from aqt.qt import QTimer
 
@@ -123,7 +129,7 @@ class Addon:
         name = self.mw.addonManager.addonName(self.module)
         if askUser(f"{name} closed Anki unexpectedly the last time it started, so it hasn't been started this "
                    "time. It will start as usual once it's updated.\n\nStart it now anyway?",
-                   parent=self.mw, title=name, defaultno=True):
+                   parent=self.mw, title=name, defaultno=True) and self.held_back:
             self.start(anyway=True)
             self._export_web()
             self._config()
@@ -161,11 +167,10 @@ class Addon:
             self.log.exception("Couldn't attach Anki's add-on log")
         if self.held_back and not getattr(self, "_offered", False):
             self._offered = True
-            self.log.error("%s", self._held_note)
             from aqt.qt import QTimer
 
             QTimer.singleShot(0, guard(self._offer_start, self.log, "Offer to start"))   # once the window is up
-        self._config()
+        guard(self._config, self.log, "Config")()
         if self.watch is None and (self.base / devreload.MARKER).exists():
             self.watch = devreload.DevWatch(self.base / self.inner, self._reload_from_watch,
                                             requests={devreload.SHOTS: guard(self._shots, self.log, "Screenshots")})
@@ -173,9 +178,6 @@ class Addon:
             self.log.info("Dev watch active")
 
     def _shots(self, request: str) -> None:
-        # The module as it is now: a reload since this watch started may have changed it.
-        import importlib
-
         shots = importlib.import_module(__package__ + ".shots")
         shots.start(self.mw, self._settings, request, self.base, self.log)
 
@@ -204,7 +206,7 @@ class Addon:
             report(message)
 
         self._waiting = wait_until(
-            self.mw, self._stopping,   # a failing check counts as not stopped yet
+            self.mw, self._stopping,
             guard(lambda: finished(self._load()), self.log, "Reload"), timeout=self.stop_timeout,
             on_timeout=guard(lambda: finished(f"reload failed: the old code didn't stop within "
                                               f"{self.stop_timeout:g} s; restart Anki"), self.log, "Reload"))
@@ -221,6 +223,8 @@ class Addon:
                 self._after_reload(self)
         except Exception:
             return "reload failed:\n" + traceback.format_exc()
+        if self._start_error:
+            return "reload failed: the new code didn't start:\n" + self._start_error
         if self.held_back:
             return (f"reloaded {purged} modules, but didn't start them: this same code closed Anki unexpectedly "
                     "as it started last time (change it, or start it anyway from the notice at launch)")

@@ -87,8 +87,9 @@ lists Anki's printed deprecation notices after each run and fails on them with
 
 `pip install -e '.[dev]'` in a Python 3.10+ environment, with Node installed, then
 `python tools/check.py` (a few seconds). `--full` adds the real-Anki checks, on a stand-in
-add-on in `checks/`; CI runs it on Linux and Windows. It finds new tests and
-`checks/check_*.py` files by itself.
+add-on in `checks/`; CI runs it on Linux and Windows. It finds new tests by itself, and new
+scripts anywhere in `checks/` outside `fixture/`. It stops if this Python's Kiso isn't this
+checkout's, as when two worktrees share a virtual environment.
 
 Keep at least one runnable test in each Python file under `tests/` except
 `conftest.py` and `__init__.py`. The command compares pytest’s report with the files
@@ -102,10 +103,12 @@ A new `Addon` option goes into the stand-in (`checks/__init__.py`), with a check
 does. What needs a person to check:
 
 - a change add-ons would notice beyond `Addon`'s options: they use `Kiso@main`, so a push reaches them all;
-- `kiso shots`, whose message names are spelled in both `shell.js` and `settings.py`;
-- a package the runtime imports that is installed here but doesn't come with Anki;
-- what the shared workflows do on GitHub (only their syntax and names are checked), and what the
-  userscript does on AnkiWeb.
+- a file under `web/` that the installed package leaves out: only CI, which installs without `-e`, sees it;
+- what the shared workflows do on GitHub (checked: their syntax and names, and that a release replaces nothing
+  published), and what the userscript does on AnkiWeb (checked: it keeps its saved links).
+
+Read a file that Kiso or an add-on saved with one written by the older code, not by today's: the
+tests name the commit their old files come from.
 
 ## GitHub Actions
 

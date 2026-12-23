@@ -14,7 +14,10 @@ def _start():
     if os.environ.get("KISO_CHECK_CRASH_ON_START"):
         import faulthandler
         faulthandler._sigsegv()   # a real segfault, as a broken Qt call gives (ctypes would catch one on Windows)
-    return "feature"
+    if os.environ.get("KISO_CHECK_BROKEN"):
+        raise RuntimeError("broken start")
+    from . import fixture
+    return getattr(fixture, "FEATURE", "feature")
 
 
 def _settings():
@@ -30,5 +33,5 @@ if mw is not None:
                   settings=_settings, menu="Kiso check...", on_config=lambda _addon: calls.append("config"),
                   on_toggle=lambda _addon, enabled: calls.append(("toggle", enabled)),
                   after_reload=lambda _addon: calls.append("after_reload"), web_exports=lambda: web_exports,
-                  log_also=("kisocheck.other",))
+                  log_also=("kisocheck_other",))
     addon.install()

@@ -1,8 +1,3 @@
-"""`kiso shots`: ask the running Anki for screenshots of the add-on's settings, as it
-shows them, and wait for them. The dev copy's watch picks the request up (kiso/shots.py
-takes them); they land in <dev copy>/kiso_shots/<id>/.
-"""
-
 from __future__ import annotations
 
 import json
@@ -18,8 +13,6 @@ KEEP = 5
 
 def request(dest: Path, narrow: int = 800, run_id: Optional[str] = None, tour: Optional[str] = None,
             size: Optional[Tuple[int, int]] = None) -> Path:
-    """Leave a request in the dev copy; the folder its shots will land in. `tour`: only the
-    add-on's tour of that name; `size`: only that window size (instead of saved, then narrow)."""
     if not (dest / "DEV_WATCH").exists():
         raise SystemExit(f"{dest} isn't a dev copy: run kiso sync first (and restart Anki once).")
     runs = dest / OUT
@@ -38,20 +31,21 @@ def request(dest: Path, narrow: int = 800, run_id: Optional[str] = None, tour: O
 
 def wait(dest: Path, out: Path, timeout: float = 360.0, pickup: float = 15.0, poll: float = 0.5,
          sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic) -> dict:
-    """The run's done.json once Anki writes it."""
     began = clock()
     picked = False
-    while clock() - began < timeout:
-        done = out / "done.json"
-        if done.is_file():
-            try:
-                return json.loads(done.read_text(encoding="utf-8"))
-            except ValueError:
-                pass
-        picked = picked or not (dest / REQUEST).is_file()
-        if not picked and clock() - began > pickup:
-            (dest / REQUEST).unlink(missing_ok=True)
-            raise SystemExit("Anki didn't pick up the request. Is it running, with this dev copy? After the first "
-                             "sync with this Kiso, restart Anki once so its dev watch knows about screenshots.")
-        sleep(poll)
-    raise SystemExit(f"No screenshots after {timeout:g} s; see the add-on's log in Anki.")
+    try:
+        while clock() - began < timeout:
+            done = out / "done.json"
+            if done.is_file():
+                try:
+                    return json.loads(done.read_text(encoding="utf-8"))
+                except ValueError:
+                    pass
+            picked = picked or not (dest / REQUEST).is_file()
+            if not picked and clock() - began > pickup:
+                raise SystemExit("Anki didn't pick up the request. Is it running, with this dev copy? After the first "
+                                 "sync with this Kiso, restart Anki once so its dev watch knows about screenshots.")
+            sleep(poll)
+        raise SystemExit(f"No screenshots after {timeout:g} s; see the add-on's log in Anki.")
+    finally:
+        (dest / REQUEST).unlink(missing_ok=True)

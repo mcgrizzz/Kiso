@@ -69,7 +69,6 @@ def js(app, web, code, seconds=10):
 
 
 def close_logs(base: Path) -> None:
-    """Close the log files Anki opened in the temporary profile, so it can be deleted."""
     import logging
 
     for logger in [logging.getLogger(), *logging.Logger.manager.loggerDict.values()]:
@@ -92,6 +91,7 @@ def install_copy(project, addons: Path) -> Path:
     for name in project.root_files:
         src = project.root / name
         if src.exists():
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(src, dest / name)
     for folder in [project.package_dir, *project.include_dirs]:
         shutil.copytree(folder, dest / folder.name, ignore=shutil.ignore_patterns("__pycache__"))
@@ -128,6 +128,7 @@ def run(check, description, profile="KisoCheck", size=(1280, 800)):
             pm.create(profile)
             pm.openProfile(profile)
             pm.meta["defaultLang"] = "en_US"
+            pm.set_update_check(False)   # its "Anki Updated" question would wait for an answer
             pm.save()
             pm.db.close()
         # Bypass IPC so this process cannot signal another Anki instance.

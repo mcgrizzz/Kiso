@@ -1,8 +1,3 @@
-"""Building the .ankiaddon: dist/<folder>-<version>.ankiaddon, a zip Anki installs.
-
-Timestamps and permissions are fixed, so an unchanged tree builds byte-identical.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -23,7 +18,7 @@ def files(project: Project):
     yield from (project.root / name for name in project.root_files if (project.root / name).exists())
     for path in sorted(p for folder in [project.package_dir, *project.include_dirs] for p in folder.rglob("*")):
         if path.is_file() and not SKIP_DIRS & set(path.parts) and path.suffix not in SKIP_SUFFIXES \
-                and not path.name.startswith("."):
+                and not any(part.startswith(".") for part in path.relative_to(project.root).parts):
             yield path
 
 
@@ -36,7 +31,6 @@ def manifest(project: Project) -> bytes:
 
 
 def validate(path: Path, project: Project) -> None:
-    """Refuse an archive Anki would choke on or that leaks local state."""
     with zipfile.ZipFile(path) as zf:
         names = zf.namelist()
         bad = zf.testzip()

@@ -1,8 +1,14 @@
+import ast
 import json
 import logging
+import os
+import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args
 
+import aqt.main
 import aqt.qt
 
 from kiso import config, crashguard, devreload, hooks, settings, shots, toggle, ui
@@ -65,6 +71,13 @@ def test_migrate_runs_newer_steps_then_fills_defaults():
     assert defaults["light"]["tint"] is False
 
 
+def test_an_update_keeps_deleted_user_entries_and_values_of_another_type():
+    defaults = {"images": {"sample.png": {}}, "light": {"tint": True}}
+    cfg = {"images": {}, "light": "off", "config_version": 1}
+    assert config.migrate(cfg, defaults, 1, free_form=["images"]) == (cfg, False)
+    assert config.fill({}, defaults, free_form=["images"])
+
+
 def test_filling_defaults_keeps_what_the_user_turned_off():
     cfg = {"on": False, "size": 0, "name": "", "tags": [], "extra": None}
     kept = dict(cfg)
@@ -104,14 +117,16 @@ def test_load_writes_back_only_when_migrating_changed_something():
 
 
 def test_toggle_reports_after_anki_has_written_it():
-    meta = {"keshiki": True}
+    meta = {"keshiki": True, "other": True}
     seen = []
-    manager = SimpleNamespace(toggleEnabled=lambda module, enable=None: meta.__setitem__(module, not meta[module]),
-                              addon_meta=lambda module: SimpleNamespace(enabled=meta[module]))
+
+    def anki_toggle(module, enable=None):
+        meta[module] = not meta[module] if enable is None else enable
+    manager = SimpleNamespace(toggleEnabled=anki_toggle, addon_meta=lambda module: SimpleNamespace(enabled=meta[module]))
     assert toggle.watch_own_toggle(manager, "keshiki", seen.append)
     manager.toggleEnabled("keshiki")
-    manager.toggleEnabled("other") if "other" in meta else None
-    assert seen == [False]
+    manager.toggleEnabled("other", True)
+    assert seen == [False] and meta == {"keshiki": False, "other": True}
     assert not toggle.watch_own_toggle(SimpleNamespace(), "keshiki", seen.append)
 
 
@@ -159,6 +174,13 @@ def test_dev_watch_waits_for_a_quiet_tick(tmp_path):
     assert fired == []
     watch.tick()
     assert fired == [1]
+    (tmp_path / "a.py").rename(tmp_path / "c.py")
+    watch.tick()
+    watch.tick()
+    assert fired == [1, 1]
+    watch.tick()
+    watch.tick()
+    assert fired == [1, 1]
 
 
 def test_dev_watch_hands_each_request_over_once(tmp_path):
@@ -231,6 +253,16 @@ def test_rebuild_reloads_the_toolbar_and_a_main_screen_only():
     mw.state = "profileManager"
     ui.rebuild_main_window(mw)
     assert calls == ["toolbar", "overview", "toolbar"]
+    assert set(ui.MAIN_SCREENS) <= set(get_args(aqt.main.MainWindowState))
+
+
+def test_the_runtime_imports_only_what_every_anki_has():
+    for path in Path(config.__file__).parent.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and not node.level else []
+            other = {n.split(".")[0] for n in names} - sys.stdlib_module_names - {"anki", "aqt"}
+            assert not other, f"{path.name} imports {other}: Kiso's runtime has only the standard library and Anki"
 
 
 def test_the_fingerprint_follows_the_code_only(tmp_path):
@@ -261,6 +293,14 @@ def test_the_guard_remembers_only_an_earlier_launchs_start(tmp_path):
     assert not (tmp_path / crashguard.MARK).exists()
 
 
+def test_the_guard_knows_a_new_launch_with_the_same_process_id(tmp_path):
+    crash = ("import os, sys\nfrom pathlib import Path\nfrom kiso import crashguard\nos.getpid = lambda: 2\n"
+             "guard = crashguard.Guard(Path(sys.argv[1]))\nprint(guard.crashed_before('code'), flush=True)\n"
+             "guard.starting('code')\nos._exit(1)")
+    launches = [subprocess.run([sys.executable, "-c", crash, str(tmp_path)], capture_output=True, text=True) for _ in range(2)]
+    assert [launch.stdout.strip() for launch in launches] == ["False", "True"], launches
+
+
 def test_quitting_without_a_start_keeps_the_crash_mark(tmp_path):
     (tmp_path / crashguard.MARK).write_text("code 1")
     guard = crashguard.Guard(tmp_path)
@@ -274,10 +314,15 @@ def test_the_last_crash_is_the_thread_that_crashed(tmp_path):
         "Windows fatal exception: access violation\n\nThread 0x2 (most recent call first):\n  File \"other.py\"\n\n"
         "Current thread 0x3 (most recent call first):\n  File \"addon.py\", line 9 in start\n  File \"main.py\"\n\n"
         "Extension modules: x\n")
-    got = crashguard.last_crash(tmp_path)
+    mark = tmp_path / crashguard.MARK
+    mark.write_text("")
+    os.utime(mark, (1000, 1000))
+    got = crashguard.last_crash(tmp_path, mark)
     assert "addon.py" in got and "main.py" in got and "old.py" not in got and "other.py" not in got
     assert "Extension" not in got
-    assert "can't be read" in crashguard.last_crash(tmp_path / "missing")
+    assert "can't be read" in crashguard.last_crash(tmp_path / "missing", mark)
+    os.utime(tmp_path / "crash.log", (900, 900))
+    assert "no stack for it" in crashguard.last_crash(tmp_path, mark), "an older crash was blamed"
 
 
 def test_reload_retries_a_stop_check_that_raises(monkeypatch, caplog, tmp_path):

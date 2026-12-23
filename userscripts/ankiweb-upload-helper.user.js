@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AnkiWeb upload helper
 // @namespace    https://github.com/mcgrizzz/Kiso
-// @version      0.3.0
+// @version      0.3.1
 // @description  Fills AnkiWeb's add-on upload form from the add-on's ankiweb.md and latest GitHub release. You still press Save.
 // @match        https://ankiweb.net/*
 // @grant        GM_xmlhttpRequest
@@ -69,7 +69,7 @@
 
   function parseLink(url) {
     let m = url.trim().match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+?)(?:[?#].*)?$/);
-    if (!m) m = url.trim().match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/(?:refs\/heads\/)?([^/]+)\/(.+?)(?:[?#].*)?$/);
+    if (!m) m = url.trim().match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/(?:refs\/(?:heads|tags)\/)?([^/]+)\/(.+?)(?:[?#].*)?$/);
     return m ? { owner: m[1], repo: m[2], ref: m[3], path: m[4] } : null;
   }
 
@@ -247,6 +247,9 @@
     return same;
   }
 
+  // Each form's description as AnkiWeb sent it: filling the form replaces it, and with it the version AnkiWeb has.
+  const loaded = new WeakMap();
+
   function panel(key, form, note = "") {
     document.getElementById("awuh-panel")?.remove();
     const box = document.createElement("div");
@@ -286,10 +289,10 @@
     }
     box.append(status);
 
+    if (!loaded.has(form)) loaded.set(form, form.querySelector("textarea").value);
     const link = linkFor(key);
     if (link) {
-      // Read before filling replaces the description: the version AnkiWeb has now.
-      const live = linkedVersion(form.querySelector("textarea").value, link);
+      const live = linkedVersion(loaded.get(form), link);
       const anyway = button("Attach file anyway", () => run(true));
       anyway.hidden = true;
       const run = (attach = false) => fill(form, link, say, live, attach)
@@ -331,8 +334,7 @@
     setTimeout(() => box.remove(), 8000);
   }
 
-  // AnkiWeb is a single-page app: watch for the form on each page it shows. A page
-  // with an add-on's id first takes a new add-on's waiting link.
+  // AnkiWeb is a single-page app: watch for the form on each page it shows.
   let shown = null;
   let claimed = null;
   setInterval(() => {

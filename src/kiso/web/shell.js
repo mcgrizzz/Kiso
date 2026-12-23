@@ -100,7 +100,6 @@ function changed(rerender) {
   call("dirty", dirty);
   if (rerender) render();
   else {
-    // Cheap, so it runs on every edit without rebuilding the page (and losing the field's focus).
     renderNav();
     const actions = document.querySelector(".head-actions");
     if (actions) actions.replaceWith(pageActions());
@@ -174,14 +173,16 @@ function openModal(dialog) {
 
 function closeModal() {
   const top = document.getElementById("modal").lastElementChild;
-  if (top) top.remove();
+  if (!top) return;
+  top.remove();
+  top.dispatchEvent(new Event("closed"));
 }
 
 // Ask before doing something; resolves true only for `yes`. With `danger`, the yes
 // button is red and focus starts on `no`, so Enter can't destroy anything.
 function confirmDialog({ title, text = "", yes = "OK", no = "Cancel", danger = false }) {
   return new Promise((resolve) => {
-    const answer = (ok) => { closeModal(); resolve(ok); };
+    const answer = (ok) => { resolve(ok); closeModal(); };
     openModal(h("div", { className: "dialog small", role: "alertdialog", "aria-label": title },
       h("h2", {}, title),
       text && h("p", { className: "help" }, text),
@@ -189,12 +190,14 @@ function confirmDialog({ title, text = "", yes = "OK", no = "Cancel", danger = f
         h("button", { type: "button", id: "confirmNo", "data-focus": danger, onclick: () => answer(false) }, no),
         h("button", { type: "button", id: "confirmYes", className: danger ? "primary danger" : "primary",
                       onclick: () => answer(true) }, yes))));
+    document.getElementById("modal").lastElementChild.addEventListener("closed", () => resolve(false));
   });
 }
 
 async function save() {
-  const res = await call("save", draft);
-  if (res.errors || "error" in res) {   // error: op_save itself raised
+  const sent = clone(draft);
+  const res = await call("save", sent);
+  if (res.errors || "error" in res) {
     const err = res.errors ? res.errors[0] : { message: `Couldn't save: ${res.error}` };
     document.getElementById("errors").textContent = err.message;
     if (Kiso.options.onSaveError) Kiso.options.onSaveError(err);
@@ -204,14 +207,16 @@ async function save() {
     if (el) el.focus();
     return false;
   }
+  const edited = !same(draft, sent);
   saved = clone(res.cfg);
-  draft = clone(res.cfg);
-  changed(true);
-  document.getElementById("status").textContent = "Saved";
+  if (!edited) draft = clone(res.cfg);
+  changed(!edited);
+  if (!edited) document.getElementById("status").textContent = "Saved";
   return true;
 }
 
 window.askClose = () => {
+  if (document.getElementById("saveClose")) return;
   const titles = Kiso.pages.filter((p) => pageChanged(p.id)).map((p) => p.title);
   openModal(h("div", { className: "dialog small" },
     h("h2", {}, "Save your changes?"),
@@ -221,7 +226,11 @@ window.askClose = () => {
       h("button", { type: "button", id: "keepEditing", onclick: closeModal }, "Keep editing"),
       h("button", { type: "button", id: "discardClose", onclick: () => call("close") }, "Discard"),
       h("button", { type: "button", id: "saveClose", className: "primary",
-                    onclick: async () => { if (await save()) call("close"); } }, "Save"))));
+                    onclick: async (e) => {
+        const prompt = e.target.closest(".overlay");
+        if (await save()) call("close");
+        else prompt.remove();
+      } }, "Save"))));
 };
 
 // Python resizes the dialog and calls Kiso.shots.run(): every page in turn, each grabbed from
@@ -231,7 +240,6 @@ window.askClose = () => {
 // add, delete or save. Python grabs the dialog at each step; nothing here is ever saved.
 
 Kiso.shots = {
-  // only: one tour by name, alone (kiso shots --tour); a tour that isn't a page's runs only so.
   async run(only = null) {
     const errors = [];
     const start = page;
@@ -316,11 +324,19 @@ Kiso.setup = (options) => {
     document.getElementById("status").textContent = "Unsaved changes discarded";
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && document.getElementById("modal").firstChild) { e.stopPropagation(); closeModal(); }
+    if (e.key === "Escape" && document.getElementById("modal").firstChild) {
+      e.stopPropagation();
+      e.preventDefault();   // or Qt takes the key too, and closes the window
+      closeModal();
+    }
   }, true);
   (function start() {
     if (typeof pycmd !== "function") return setTimeout(start, 20);   // web channel not ready yet
     call("state").then((state) => {
+      if (state.error && !state.cfg) {
+        document.getElementById("errors").textContent = `Couldn't load the settings: ${state.error}`;
+        return;
+      }
       S = state;
       saved = clone(state.cfg);
       draft = clone(state.cfg);

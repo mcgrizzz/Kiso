@@ -1,14 +1,6 @@
 """Vendoring: an add-on's third-party libraries, unpacked from pure-Python wheels into lib/shared.
 
-    [tool.kiso]
-    vendor = "requirements.lock.txt"   # exact pins (name==version), direct and transitive
-    vendor_python = "3.10"             # optional: resolve for this Python (default: requires-python's floor)
-
-Anki installs one archive on every platform, so only pure-Python (none-any) wheels are taken: a
-package without one fails the build, and a compiled file in lib/ stops it. Wheels are cached in
-.wheelhouse/ (a later build can run offline); each wheel's licence files are kept; and
-lib/vendor_manifest.json records the name, version, wheel and sha256 of each. lib/ ships with the
-add-on. At run time, kiso.vendor puts lib/shared on sys.path and finds copies another add-on loaded.
+Anki installs one archive on every platform, so only pure-Python (none-any) wheels are taken.
 """
 
 from __future__ import annotations
@@ -61,7 +53,6 @@ def download(project: Project) -> None:
 
 
 def find_wheel(cache: Path, name: str, version: str) -> Path:
-    """Exactly one cached wheel for a pin; stale versions in the cache are ignored."""
     matches = [w for w in cache.glob("*.whl")
                if len(w.name.split("-")) >= 3 and canonical(w.name.split("-")[0]) == canonical(name)
                and w.name.split("-")[1] == version]
@@ -75,17 +66,15 @@ def find_wheel(cache: Path, name: str, version: str) -> Path:
 
 
 def wanted(zf: zipfile.ZipFile) -> Iterator[Tuple[str, str]]:
-    """The importable files, and the licence files from .dist-info, each with its path in
-    lib/shared; no other metadata."""
     for name in zf.namelist():
         if name.endswith("/"):
             continue
-        if ".data/" in name:
-            if ".data/purelib/" not in name:
-                continue
-            yield name, name.split(".data/purelib/", 1)[1]
-        elif ".dist-info/" in name:
-            inside = name.split("/", 1)[1].lower().split("/")
+        top, _, rest = name.partition("/")
+        if top.endswith(".data"):
+            if rest.startswith("purelib/"):
+                yield name, rest.partition("/")[2]
+        elif top.endswith(".dist-info"):
+            inside = rest.lower().split("/")
             if any(part.startswith(LICENCES) for part in inside):
                 yield name, name
         else:
@@ -105,11 +94,10 @@ def compiled_files(folder: Path) -> List[Path]:
 
 
 def vendor(project: Project, offline: bool = False) -> List[Path]:
-    """lib/shared and lib/vendor_manifest.json afresh from the lockfile. Returns the wheels."""
     if not offline:
         download(project)
     wheels = [find_wheel(project.wheel_cache, name, version) for name, version in read_lockfile(project.vendor_lockfile)]
-    project.vendor_manifest.unlink(missing_ok=True)   # written last, so an interrupted run isn't current
+    project.vendor_manifest.unlink(missing_ok=True)
     shutil.rmtree(project.vendor_dir, ignore_errors=True)
     project.vendor_dir.mkdir(parents=True)
     for wheel in wheels:
@@ -124,11 +112,12 @@ def vendor(project: Project, offline: bool = False) -> List[Path]:
 
 
 def current(project: Project) -> bool:
-    """lib/shared has the lockfile's versions, and every file of the wheels still in the cache.
-    Edited files count as current."""
     if not (project.vendor_dir.is_dir() and project.vendor_manifest.is_file()):
         return False
-    entries = json.loads(project.vendor_manifest.read_text(encoding="utf-8"))
+    try:
+        entries = json.loads(project.vendor_manifest.read_text(encoding="utf-8"))
+    except ValueError:
+        return False
     have = {(canonical(e["name"]), e["version"]) for e in entries}
     if have != {(canonical(n), v) for n, v in read_lockfile(project.vendor_lockfile)}:
         return False
@@ -141,7 +130,6 @@ def current(project: Project) -> bool:
 
 
 def ensure(project: Project) -> bool:
-    """Vendor if the add-on vendors and lib/shared isn't current. Returns whether it vendored."""
     if not project.vendor or current(project):
         return False
     vendor(project)
@@ -149,7 +137,6 @@ def ensure(project: Project) -> bool:
 
 
 def audit(project: Project) -> int:
-    """pip-audit on the lockfile, skipping the advisories listed in audit_ignore."""
     cmd = [sys.executable, "-m", "pip_audit", "-r", str(project.vendor_lockfile), "--disable-pip", "--no-deps"]
     for advisory in project.audit_ignore:
         cmd += ["--ignore-vuln", advisory]

@@ -35,6 +35,19 @@ def check(app, shots, base):
     assert len(calls) == 1
     print("PASS: a debounced call runs once after the burst, and remove_all stops a pending one.")
 
+    ticks = []
+
+    def tick():
+        ticks.append(1)
+        raise RuntimeError("bad tick")
+    subs.timer(mw, 20, tick, "Check timer")
+    until(app, lambda: len(ticks) > 2, 5, "a repeating timer stopped after its callback raised")
+    subs.remove_all()
+    ticks.clear()
+    pump(app, 0.2)
+    assert not ticks, "remove_all left a repeating timer running"
+    print("PASS: a repeating timer outlives a failing callback, and remove_all stops it.")
+
     done, gave_up = [], []
     ui.when_ready(mw.web, "window.kisoFlag === 1", lambda: done.append(1), every_ms=20)
     pump(app, 0.2)
@@ -123,6 +136,7 @@ def check_reload(app):
     assert hits == ["now", "later"]
     print("PASS: wait_until answers at once, after main-thread work, or gives up (a raising check counts as not yet).")
     check_failed_start(app)
+    check_failed_config()
     check_crash_guard(app)
 
 
@@ -137,7 +151,27 @@ def check_failed_start(app):
     addon.log = type("Log", (), {"exception": lambda _self, message, *args: logged.append(message % args)})()
     addon.start()
     assert addon.feature is None and logged == ["kisocheck failed to start"], logged
-    print("PASS: a start that raises is logged, and Anki carries on.")
+    message = addon.reload()
+    assert message.startswith("reload failed") and "broken start" in message, message
+    addon._start = lambda: "fixed"
+    assert addon.reload().startswith("reloaded") and addon.feature == "fixed"
+    print("PASS: a start that raises is logged, Anki carries on, and a reload says it failed.")
+
+
+def check_failed_config():
+    from kisocheck.fixture._kiso.addon import Addon
+
+    def broken(_addon):
+        raise RuntimeError("broken config")
+
+    addon = Addon("kisocheck", inner="fixture", start=object, on_config=broken)
+    marker = addon.base / "DEV_WATCH"
+    marker.touch()
+    addon._profile_open()
+    marker.unlink()
+    assert addon.watch, "a failing on_config left the dev watch off, so its fix can't be reloaded"
+    addon.watch.timer.stop()
+    print("PASS: a failing on_config is logged, and the dev watch starts anyway.")
 
 
 def check_crash_guard(app):
@@ -170,6 +204,22 @@ def check_crash_guard(app):
     addon.start()
     assert len(starts) == 3 and not addon.held_back
     until(app, lambda: not mark.exists(), 5)
+    addon.held_back = True
+    aqt.utils.askUser = lambda text, **kw: bool(addon.reload())
+    try:
+        addon._offer_start()
+    finally:
+        aqt.utils.askUser = ask
+    assert len(starts) == 4, "the add-on was started twice"
+    until(app, lambda: not mark.exists(), 5)
+    addon.guard = crashguard.Guard(addon.base / "fixture")
+    crashguard.SETTLE_MS = 100
+    addon.start()
+    crashguard.SETTLE_MS = 60000
+    addon.start()
+    pump(app, 0.5)
+    assert addon.guard.mark.exists(), "an older start's timer cleared a newer start's mark"
+    addon.guard.settled()
     print("PASS: a start that crashed Anki isn't run again with the same code: the next launch offers it, new code starts.")
 
 

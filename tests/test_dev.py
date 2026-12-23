@@ -1,8 +1,10 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import sysconfig
 import zipfile
 from pathlib import Path
 
@@ -13,6 +15,7 @@ from kiso_dev import build, bundle, cli, project, release, shots, sync
 
 
 def make_addon(tmp_path, kiso_pin="", extra=""):
+    tmp_path.mkdir(exist_ok=True)
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nversion = "1.2.3"\n[tool.kiso]\npackage = "demo"\n'
         f'root_files = ["__init__.py", "manifest.json", "config.json"]\ndev_name = "Demo (dev)"\nkiso = "{kiso_pin}"\n'
@@ -34,6 +37,22 @@ def test_the_shared_workflows_call_kiso_commands_that_exist(capsys):
     workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
     used = {c for f in workflows.glob("addon-*.yml") for c in re.findall(r"(?:^ +|\$\()kiso ([\w-]+)", f.read_text("utf-8"), re.M)}
     assert used and used <= commands, used - commands
+
+
+@pytest.mark.parametrize("name, known", [("python-version", True), ("python", False)])
+def test_the_shared_workflows_pass_only_inputs_the_setup_action_has(tmp_path, name, known):
+    # actionlint knows the inputs of a local action only, so the copy uses this one by its path.
+    root = Path(__file__).resolve().parents[1]
+    (tmp_path / ".git").mkdir()
+    shutil.copytree(root / ".github", tmp_path / ".github")
+    shutil.copy(root / "action.yml", tmp_path)
+    for path in (tmp_path / ".github" / "workflows").glob("addon-*.yml"):
+        text = path.read_text(encoding="utf-8")
+        assert "mcgrizzz/Kiso@main" in text
+        path.write_text(text.replace("mcgrizzz/Kiso@main", "./").replace("  python-version: ${{", f"  {name}: ${{{{"), encoding="utf-8")
+    result = subprocess.run([shutil.which("actionlint", path=sysconfig.get_path("scripts")), "-shellcheck=", "-pyflakes="],
+                            cwd=tmp_path, capture_output=True, text=True)
+    assert (result.returncode == 0) == known == ('input "python" is not defined' not in result.stdout), result.stdout + result.stderr
 
 
 def test_the_project_comes_from_pyproject(tmp_path):
@@ -59,7 +78,16 @@ def test_pythons_cache_files_dont_change_the_bundles_version(tmp_path):
     later = (tmp_path / "hooks.py").stat().st_mtime + 60
     os.utime(cached, (later, later))
     assert bundle.stamp(tmp_path) == before
-    os.utime(tmp_path / "hooks.py", (later, later))
+
+
+def test_the_bundles_version_follows_kisos_contents_not_their_times(tmp_path):
+    source = tmp_path / "hooks.py"
+    source.write_text("1")
+    before = bundle.stamp(tmp_path)
+    os.utime(source, (1, 1))
+    assert bundle.stamp(tmp_path) == before
+    source.write_text("2")
+    os.utime(source, (1, 1))
     assert bundle.stamp(tmp_path) != before
 
 
@@ -76,11 +104,14 @@ def test_the_runtime_never_imports_itself_absolutely():
 def test_build_packs_the_addon_with_kiso_and_without_local_state(tmp_path):
     proj = make_addon(tmp_path)
     (tmp_path / "meta.json").write_text("{}")
+    (tmp_path / "demo" / ".env").write_text("TOKEN=secret")
+    (tmp_path / "demo" / ".mypy_cache").mkdir()
+    (tmp_path / "demo" / ".mypy_cache" / "state.json").write_text("{}")
     out = build.build(proj)
     assert out.name == "demo-1.2.3.ankiaddon" and out.with_name(out.name + ".sha256").is_file()
     names = zipfile.ZipFile(out).namelist()
     assert {"__init__.py", "manifest.json", "config.json", "demo/__init__.py", "demo/_kiso/hooks.py"} <= set(names)
-    assert not any("__pycache__" in n or n == "meta.json" for n in names)
+    assert not any("__pycache__" in n or n == "meta.json" or "/." in n for n in names)
     first = out.read_bytes()
     assert build.build(proj).read_bytes() == first
     packed = json.loads(zipfile.ZipFile(out).read("manifest.json"))
@@ -96,6 +127,29 @@ def test_sync_marks_the_version_in_the_copy_s_manifest(tmp_path):
     assert json.loads((dest / "manifest.json").read_text())["human_version"] == "1.2.3"
 
 
+def test_sync_takes_away_a_module_deleted_from_the_package(tmp_path):
+    (tmp_path / "src").mkdir()
+    proj = make_addon(tmp_path / "src")
+    dest = tmp_path / "addons21" / "demo"
+    (proj.package_dir / "old.py").write_text("")
+    sync.sync(proj, dest)
+    assert (dest / "demo" / "old.py").exists()
+    (proj.package_dir / "old.py").unlink()
+    sync.sync(proj, dest)
+    assert not (dest / "demo" / "old.py").exists()
+
+
+def test_sync_goes_where_kiso_addon_dir_says(tmp_path, monkeypatch):
+    proj = make_addon(tmp_path)
+    monkeypatch.setattr(sync.glob, "glob", lambda _pattern: [])
+    monkeypatch.setattr(sync.os.path, "expanduser", lambda _path: str(tmp_path / "none"))
+    monkeypatch.setattr(sync.os.path, "expandvars", lambda _path: str(tmp_path / "none"))
+    monkeypatch.setenv("KISO_ADDON_DIR", str(tmp_path / "mine"))
+    assert sync.default_dest(proj) == tmp_path / "mine"
+    monkeypatch.delenv("KISO_ADDON_DIR")
+    assert sync.default_dest(proj) is None
+
+
 def test_sync_keeps_the_dev_copys_settings_and_user_files(tmp_path):
     (tmp_path / "src").mkdir()
     proj = make_addon(tmp_path / "src")
@@ -108,6 +162,49 @@ def test_sync_keeps_the_dev_copys_settings_and_user_files(tmp_path):
     assert json.loads((dest / "meta.json").read_text()) == {**meta, "name": "Demo (dev)"}
     assert not (proj.root / "meta.json").exists()
     assert (dest / "user_files" / "notes.txt").read_text() == "mine"
+
+
+def test_sync_never_replaces_user_files_the_project_ships(tmp_path):
+    proj = make_addon(tmp_path / "src", extra='include = ["user_files"]\n')
+    (proj.root / "user_files").mkdir()
+    (proj.root / "user_files" / "README.txt").write_text("Your files go here.")
+    dest = tmp_path / "addons21" / "demo"
+    sync.sync(proj, dest)
+    assert (dest / "user_files" / "README.txt").is_file()
+    (dest / "user_files" / "notes.txt").write_text("mine")
+    sync.sync(proj, dest)
+    assert (dest / "user_files" / "notes.txt").read_text() == "mine"
+
+
+def test_root_files_in_a_folder_are_copied_too(tmp_path):
+    from kiso_dev import harness
+
+    proj = make_addon(tmp_path / "src")
+    proj.root_files.append("docs/config.md")
+    (proj.root / "docs").mkdir()
+    (proj.root / "docs" / "config.md").write_text("")
+    sync.sync(proj, tmp_path / "synced")
+    assert (tmp_path / "synced" / "docs" / "config.md").is_file()
+    assert (harness.install_copy(proj, tmp_path / "addons21") / "docs" / "config.md").is_file()
+
+
+def test_a_failed_write_keeps_the_dev_copys_settings(tmp_path, monkeypatch):
+    proj = make_addon(tmp_path)
+    meta = tmp_path / "meta.json"
+    meta.write_text('{"config": {"size": 7}}')
+    write = Path.write_text
+
+    def disk_full(path, text, **kwargs):
+        write(path, text[:5], **kwargs)
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_text", disk_full)
+        with pytest.raises(OSError, match="disk full"):
+            sync._name_dev_copy(proj, tmp_path)
+    assert json.loads(meta.read_text()) == {"config": {"size": 7}}
+    sync._name_dev_copy(proj, tmp_path)
+    assert json.loads(meta.read_text()) == {"config": {"size": 7}, "name": "Demo (dev)"}
 
 
 def test_sync_copies_an_include_folder_when_its_contents_differ(tmp_path):
@@ -133,11 +230,11 @@ def test_sync_copies_an_include_folder_when_its_contents_differ(tmp_path):
     assert cached.exists(), "an unchanged folder was copied again"
 
 
-def test_watch_outlives_a_root_file_going_away(tmp_path, monkeypatch, capsys):
+def test_watch_outlives_a_root_file_that_goes_away_or_is_half_edited(tmp_path, monkeypatch, capsys):
     proj = make_addon(tmp_path)
     manifest = (tmp_path / "manifest.json").read_text()
     steps = iter([(tmp_path / "config.json").unlink, (tmp_path / "manifest.json").unlink,
-                  lambda: (tmp_path / "manifest.json").write_text(manifest)])
+                  lambda: (tmp_path / "manifest.json").write_text("{"), lambda: (tmp_path / "manifest.json").write_text(manifest)])
 
     def next_step(_seconds):
         step = next(steps, None)
@@ -148,7 +245,26 @@ def test_watch_outlives_a_root_file_going_away(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sync.time, "sleep", next_step)
     sync.watch(proj, tmp_path / "installed")
     lines = [line.split()[0:2] for line in capsys.readouterr().out.splitlines() if line.strip()]
-    assert [line[0] for line in lines] == ["synced", "not", "synced"], lines
+    assert [line[0] for line in lines] == ["synced", "not", "not", "synced"], lines
+
+
+def test_watch_syncs_a_renamed_module(tmp_path, monkeypatch):
+    proj = make_addon(tmp_path / "src")
+    old, new = proj.package_dir / "old.py", proj.package_dir / "new.py"
+    old.write_text("")
+    os.utime(old, (1, 1))
+    dest = tmp_path / "installed"
+    steps = iter([lambda: old.rename(new)])
+
+    def next_step(_seconds):
+        step = next(steps, None)
+        if step is None:
+            raise KeyboardInterrupt
+        step()
+
+    monkeypatch.setattr(sync.time, "sleep", next_step)
+    sync.watch(proj, dest)
+    assert (dest / "demo" / "new.py").exists()
 
 
 def test_info_names_the_build_file(tmp_path, monkeypatch, capsys):
@@ -287,6 +403,18 @@ def test_pytest_bundles_kiso_before_the_add_ons_conftest_imports_it(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_pytest_bundles_kiso_without_anki_installed(tmp_path):
+    make_addon(tmp_path)
+    (tmp_path / "test_ok.py").write_text("from demo._kiso import hooks\n\n\ndef test_ok():\n    assert hooks.guard\n")
+    (tmp_path / "no_anki").mkdir()
+    (tmp_path / "no_anki" / "anki.py").write_text("raise ImportError('not installed')\n")
+    (tmp_path / "__init__.py").unlink()
+    result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(tmp_path)], cwd=tmp_path,
+                            capture_output=True, text=True, env={**os.environ, "PYTHONPATH": os.pathsep.join(
+                                [str(tmp_path / "no_anki"), str(tmp_path), os.environ.get("PYTHONPATH", "")])})
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_shots_ask_only_a_dev_copy_and_keep_the_last_runs(tmp_path):
     with pytest.raises(SystemExit, match="dev copy"):
         shots.request(tmp_path)
@@ -317,4 +445,10 @@ def test_shots_wait_for_done_or_say_anki_never_picked_them_up(tmp_path):
     now[0] = 0.0
     with pytest.raises(SystemExit, match="didn't pick up"):
         shots.wait(tmp_path, out, pickup=1, sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0])
+    assert not (tmp_path / "DEV_SHOTS").exists()
+
+    def stopped(_seconds):
+        raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        shots.wait(tmp_path, shots.request(tmp_path, run_id="t"), sleep=stopped)
     assert not (tmp_path / "DEV_SHOTS").exists()

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable, List, Tuple
 
 STRICT = os.environ.get("KISO_STRICT_ANKI_NOTICES") == "1"
-notices: List[Tuple[str, str, bool]] = []   # (where, message, raised inside Anki)
+notices: List[Tuple[str, str, bool]] = []
 
 
 def _inside_anki(file: str) -> bool:
@@ -26,7 +26,6 @@ def _inside_anki(file: str) -> bool:
 
 
 def failing() -> List[Tuple[str, str, bool]]:
-    """The notices strict mode fails on: the deprecated call was the add-on's."""
     return [n for n in notices if not n[2]]
 
 
@@ -36,7 +35,6 @@ def describe(notice: Tuple[str, str, bool]) -> str:
 
 
 def install(where: Callable[[], str] = lambda: os.environ.get("PYTEST_CURRENT_TEST", "")) -> None:
-    """Record every notice from now on. Safe to call again after more modules load."""
     import anki._legacy
 
     original = getattr(anki._legacy.print_deprecation_warning, "kiso_original",

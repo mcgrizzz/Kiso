@@ -1,11 +1,3 @@
-"""Copying an add-on into an installed Anki's addons21/<folder> for live development.
-
-The copy gets a DEV_WATCH file, so a running Anki notices each sync and
-reloads the add-on by itself. The first sync, and changes to the root
-__init__.py, still need an Anki restart. The copy is listed under the project's
-dev_name. user_files and the settings in meta.json are left alone.
-"""
-
 from __future__ import annotations
 
 import glob
@@ -14,7 +6,7 @@ import os
 import shutil
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 from . import vendor
 from .build import manifest
@@ -52,50 +44,49 @@ def _name_dev_copy(project: Project, dest: Path) -> None:
     meta = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     if meta.get("name") != project.dev_name:
         meta["name"] = project.dev_name
-        path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        whole = path.with_name("meta.json.new")
+        whole.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        os.replace(whole, path)
 
 
 def sync(project: Project, dest: Path, include: bool = True) -> None:
-    """With `include`, the include folders are copied too, each only if it differs from the
-    installed one (they're vendored libraries, and Anki loads them once per session)."""
     bundle(project, quiet=True)
     vendor.ensure(project)
     dest.mkdir(parents=True, exist_ok=True)
     _copy_tree(project.package_dir, dest / project.package)
     for folder in project.include_dirs if include else []:
+        if folder.name == "user_files" and (dest / "user_files").exists():
+            continue
         if folder.is_dir() and not _same(folder, dest / folder.name):
             _copy_tree(folder, dest / folder.name)
     for name in project.root_files:
         if name == "manifest.json":
             (dest / name).write_bytes(manifest(project))
         elif (project.root / name).exists():
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(project.root / name, dest / name)
     (dest / "DEV_WATCH").touch()
     _name_dev_copy(project, dest)
 
 
 def _same(folder: Path, copy: Path) -> bool:
-    """The files _copy_tree takes have the same contents in both. Times can't tell: a changed
-    file can keep its time, and some drives round it."""
+    """Times can't tell: a changed file can keep its time, and some drives round it."""
     ours, theirs = ({p.relative_to(root): p for p in root.rglob("*")
                      if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"} for root in (folder, copy))
     return ours.keys() == theirs.keys() and all(ours[n].read_bytes() == theirs[n].read_bytes() for n in ours)
 
 
-def _stamp(*folders: Path) -> tuple:
-    files = [p for folder in folders for p in folder.rglob("*")
-             if p.is_file() and "__pycache__" not in p.parts and "_kiso" not in p.parts]
-    return len(files), max((p.stat().st_mtime for p in files), default=0)
+def _stamp(files: Iterable[Path]) -> set:
+    return {(p, st.st_size, st.st_mtime_ns) for p in files for st in [p.stat()]}
 
 
 def watch(project: Project, dest: Path, every: float = 1.0) -> None:
-    """Sync whenever the add-on's package, its root files or Kiso itself change. The include
-    folders aren't watched: a change there needs an Anki restart, so it goes with the next sync."""
     roots = [project.package_dir, KISO_SOURCE]
 
-    def look() -> tuple:
-        extra = [path.stat().st_mtime for n in project.root_files if (path := project.root / n).exists()]
-        return _stamp(*roots), len(extra), max(extra, default=0)
+    def look() -> set:
+        inside = [p for folder in roots for p in folder.rglob("*")
+                  if p.is_file() and "__pycache__" not in p.parts and "_kiso" not in p.parts]
+        return _stamp([*inside, *(path for n in project.root_files if (path := project.root / n).exists())])
 
     stamp = look()
     try:
@@ -107,7 +98,7 @@ def watch(project: Project, dest: Path, every: float = 1.0) -> None:
                     stamp = current
                     sync(project, dest, include=False)
                     print(f"  synced {time.strftime('%H:%M:%S')}")
-            except OSError as exc:   # a file came or went meanwhile: the next change tries again
+            except (OSError, ValueError, SystemExit) as exc:
                 print(f"  not synced: {exc}")
     except KeyboardInterrupt:
         print()

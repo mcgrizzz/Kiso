@@ -1,10 +1,3 @@
-"""Kiso's pytest plugin, loaded automatically wherever kiso is installed:
-
-- Anki's printed deprecation notices are listed at the end of the run, and fail
-  it with KISO_STRICT_ANKI_NOTICES=1.
-- The add-on under test gets Kiso bundled into it before tests import it.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -19,8 +12,9 @@ def pytest_load_initial_conftests(early_config, parser, args):
     try:
         import anki  # noqa: F401
     except ImportError:
-        return
-    notices.install()
+        pass
+    else:
+        notices.install()
     from .bundle import bundle
     from .project import find
     from .vendor import ensure
