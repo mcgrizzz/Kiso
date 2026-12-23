@@ -87,8 +87,9 @@ lists Anki's printed deprecation notices after each run and fails on them with
 
 `pip install -e '.[dev]'` in a Python 3.10+ environment, with Node installed, then
 `python tools/check.py` (a few seconds). `--full` adds the real-Anki checks, on a stand-in
-add-on in `checks/`; CI runs it on Linux and Windows. It finds new tests and
-`checks/check_*.py` files by itself.
+add-on in `checks/`; CI runs it on Linux and Windows. It finds new tests by itself, and new
+scripts anywhere in `checks/` outside `fixture/`. It stops if this Python's Kiso isn't this
+checkout's, as when two worktrees share a virtual environment.
 
 Keep at least one runnable test in each Python file under `tests/` except
 `conftest.py` and `__init__.py`. The command compares pytest’s report with the files

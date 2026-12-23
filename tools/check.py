@@ -22,17 +22,34 @@ def run(*command) -> bool:
     return subprocess.run(command, cwd=ROOT).returncode == 0
 
 
-def found(pattern: str) -> list:
-    files = sorted(str(path) for path in ROOT.glob(pattern))
+def found(pattern: str, leave_out: frozenset = frozenset()) -> list:
+    files = sorted(str(path) for path in ROOT.glob(pattern) if not leave_out & set(path.relative_to(ROOT).parts))
     if not files:
         sys.exit(f"Nothing matches {pattern}: if the files moved, update tools/check.py")
     return files
 
 
+def other_kiso(name: str) -> str:
+    """Why the package this Python imports, which is what the tests run, isn't this checkout's; empty if it is."""
+    folders = Path(importlib.util.find_spec(name).origin).parent, ROOT / "src" / name
+    installed, ours = ({p.relative_to(root): p.read_bytes() for p in root.rglob("*")
+                        if p.is_file() and "__pycache__" not in p.parts} for root in folders)
+    differ = sorted(str(path) for path in {*installed, *ours} if installed.get(path) != ours.get(path))
+    if not differ:
+        return ""
+    return (f"This Python's {name} ({folders[0]}) isn't this checkout's, in {', '.join(differ[:5])}: run "
+            "`pip install -e '.[dev]'` here. If you just installed it without -e, check package-data in pyproject.toml.")
+
+
 def scripts() -> bool:
+    files = [*found("src/kiso/web/**/*.js"), *found("userscripts/**/*.js")]
+    silenced = [file for file in files if "@ts-nocheck" in Path(file).read_text(encoding="utf-8")]
+    if silenced:
+        print("Remove @ts-nocheck, which hides misspelled names, from", *silenced, file=sys.stderr)
+        return False
     command = [NPX, "--yes", "--package=typescript@5.9.3", "tsc", "--allowJs", "--checkJs", "--noEmit", "--pretty", "false",
                "--target", "es2022",
-               *found("src/kiso/web/*.js"), *found("userscripts/*.js"), *found("tools/globals.d.ts")]
+               *files, *found("tools/globals.d.ts")]
     print("$", *command, flush=True)
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     errors = [line for line in result.stdout.splitlines() if "error TS" in line]
@@ -77,26 +94,35 @@ def tests() -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--full", action="store_true", help="also run every checks/check_*.py in a real Anki")
+    parser.add_argument("--full", action="store_true", help="also run every script in checks/ in a real Anki")
     full = parser.parse_args().full
-    missing = [name for name in ("ruff", "ty", "pytest", "aqt") if not importlib.util.find_spec(name)]
+    missing = [name for name in ("ruff", "ty", "pytest", "aqt", "kiso", "kiso_dev") if not importlib.util.find_spec(name)]
     if missing or not ACTIONLINT:
         sys.exit(f"Missing {', '.join(missing or ['actionlint'])}: run `pip install -e '.[dev]'` with this Python ({sys.executable})")
     if not NPX:
         sys.exit("Missing npx: install Node from https://nodejs.org")
-    os.environ.pop("PYTEST_ADDOPTS", None)
+    for problem in filter(None, map(other_kiso, ("kiso", "kiso_dev"))):
+        sys.exit(problem)
+    # Left over in a shell, these drop tests or assertions, or check an add-on installed earlier.
+    for name in [n for n in os.environ if n in ("PYTEST_ADDOPTS", "PYTHONOPTIMIZE") or n.startswith("KISO_CHECK_")]:
+        del os.environ[name]
     os.environ["KISO_STRICT_ANKI_NOTICES"] = "1"
 
     passed = [run(sys.executable, "-m", "ruff", "check", ".")]
-    # Anki supplies the runtime's Python and packages, so an import that works here can fail there.
-    passed.append(run(sys.executable, "-m", "ty", "check", "--python", sys.executable, "--python-version", "3.10", "--ignore", "all",
-                      "--error", "import-not-found", "--error", "missing-module-member", "--error", "missing-attribute", "src/kiso"))
-    # Without shellcheck and pyflakes, which it runs only where they happen to be installed.
-    passed.append(run(ACTIONLINT, "-shellcheck=", "-pyflakes=", *found(".github/workflows/*.yml")))
+    with tempfile.TemporaryDirectory() as folder:
+        # Their settings are all in these commands: a config file could only switch a check off.
+        empty = Path(folder) / "empty.toml"
+        empty.touch()
+        # Anki supplies the runtime's Python and packages, so an import that works here can fail there.
+        passed.append(run(sys.executable, "-m", "ty", "check", "--config-file", empty, "--python", sys.executable,
+                          "--python-version", "3.10", "--ignore", "all", "--error", "import-not-found",
+                          "--error", "missing-module-member", "--error", "missing-attribute", "src/kiso"))
+        # Without shellcheck and pyflakes, which it runs only where they happen to be installed.
+        passed.append(run(ACTIONLINT, "-config-file", empty, "-shellcheck=", "-pyflakes=", *found(".github/workflows/*.yml")))
     passed.append(scripts())
     passed.append(tests())
     if full:
-        passed += [real_anki(check) for check in found("checks/check_*.py")]
+        passed += [real_anki(check) for check in found("checks/**/*.py", frozenset({"__init__.py", "fixture"}))]
     if not all(passed):
         print("Checks FAILED.", file=sys.stderr)
         return 1
