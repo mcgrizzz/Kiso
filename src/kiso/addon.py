@@ -193,7 +193,8 @@ class Addon:
         log) when it ends."""
         if self._waiting is not None:
             return "a reload is already waiting for the old code to stop"
-        done = self.stop()
+        stopped = self.stop()
+        done = guard(stopped, self.log, "Stop check") if stopped is not None else None
         if done is None or done():
             message = self._load()
             if then:
@@ -206,7 +207,7 @@ class Addon:
             report(message)
 
         self._waiting = wait_until(
-            self.mw, guard(done, self.log, "Stop check"),   # a failing check counts as not stopped yet
+            self.mw, done,   # a failing check counts as not stopped yet
             guard(lambda: finished(self._load()), self.log, "Reload"), timeout=self.stop_timeout,
             on_timeout=guard(lambda: finished(f"reload failed: the old code didn't stop within "
                                               f"{self.stop_timeout:g} s; restart Anki"), self.log, "Reload"))

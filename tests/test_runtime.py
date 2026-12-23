@@ -271,3 +271,19 @@ def test_the_last_crash_is_the_thread_that_crashed(tmp_path):
     assert "addon.py" in got and "main.py" in got and "old.py" not in got and "other.py" not in got
     assert "Extension" not in got
     assert "can't be read" in crashguard.last_crash(tmp_path / "missing")
+
+
+def test_reload_retries_a_stop_check_that_raises(monkeypatch, caplog, tmp_path):
+    from kiso import addon
+
+    def broken():
+        raise RuntimeError("still stopping")
+
+    pending = object()
+    monkeypatch.setattr(addon, "wait_until", lambda *args, **kwargs: pending)
+    monkeypatch.setitem(sys.modules, "demo_addon", SimpleNamespace(__file__=str(tmp_path / "__init__.py")))
+    app = addon.Addon("demo_addon", inner="demo", start=object, stop=lambda feature: broken)
+    app.feature = object()
+    assert app.reload().startswith("reloading once")
+    assert "Stop check failed" in caplog.text and "still stopping" in caplog.text
+    assert app.reload().startswith("a reload is already waiting")
