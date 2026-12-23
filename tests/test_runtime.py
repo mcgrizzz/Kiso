@@ -261,6 +261,13 @@ def test_the_guard_remembers_only_an_earlier_launchs_start(tmp_path):
     assert not (tmp_path / crashguard.MARK).exists()
 
 
+def test_quitting_without_a_start_keeps_the_crash_mark(tmp_path):
+    (tmp_path / crashguard.MARK).write_text("code 1")
+    guard = crashguard.Guard(tmp_path)
+    guard.settled()
+    assert guard.crashed_before("code")
+
+
 def test_the_last_crash_is_the_thread_that_crashed(tmp_path):
     (tmp_path / "crash.log").write_text(
         "Fatal Python error: Segmentation fault\n\nCurrent thread 0x1 (most recent call first):\n  File \"old.py\"\n\n"

@@ -76,8 +76,9 @@ class Guard:
         return self.token
 
     def settled(self, token: Optional[int] = None) -> None:
-        """The start is behind us (token: only if no start has begun since)."""
-        if token is not None and token != self.token:
+        """The start is behind us (token: only if no start has begun since). A mark from a start
+        this Anki held back stays, so the next launch holds it back too."""
+        if not self.token or (token is not None and token != self.token):
             return
         try:
             self.mark.unlink(missing_ok=True)
