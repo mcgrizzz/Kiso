@@ -150,7 +150,11 @@ def check_failed_start(app):
     addon.log = type("Log", (), {"exception": lambda _self, message, *args: logged.append(message % args)})()
     addon.start()
     assert addon.feature is None and logged == ["kisocheck failed to start"], logged
-    print("PASS: a start that raises is logged, and Anki carries on.")
+    message = addon.reload()
+    assert message.startswith("reload failed") and "broken start" in message, message
+    addon._start = lambda: "fixed"
+    assert addon.reload().startswith("reloaded") and addon.feature == "fixed"
+    print("PASS: a start that raises is logged, Anki carries on, and a reload says it failed.")
 
 
 def check_crash_guard(app):

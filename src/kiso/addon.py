@@ -62,6 +62,7 @@ class Addon:
         self._on_config, self._on_toggle, self._after_reload = on_config, on_toggle, after_reload
         self._web_exports, self._log_also = web_exports, log_also
         self.feature: Any = None
+        self._start_error = ""
         self.watch: Optional[devreload.DevWatch] = None
         self.stop_timeout = 30.0
         self._waiting: Any = None
@@ -108,10 +109,12 @@ class Addon:
             return
         self.held_back = False
         token = self.guard.starting(code)
+        self._start_error = ""
         try:
             self.feature = self._start()
         except Exception:
             self.feature = None
+            self._start_error = traceback.format_exc()
             self.log.exception("%s failed to start", self.module)
         from aqt.qt import QTimer
 
@@ -221,6 +224,8 @@ class Addon:
                 self._after_reload(self)
         except Exception:
             return "reload failed:\n" + traceback.format_exc()
+        if self._start_error:
+            return "reload failed: the new code didn't start:\n" + self._start_error
         if self.held_back:
             return (f"reloaded {purged} modules, but didn't start them: this same code closed Anki unexpectedly "
                     "as it started last time (change it, or start it anyway from the notice at launch)")
