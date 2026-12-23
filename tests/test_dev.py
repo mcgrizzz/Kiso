@@ -404,3 +404,9 @@ def test_shots_wait_for_done_or_say_anki_never_picked_them_up(tmp_path):
     with pytest.raises(SystemExit, match="didn't pick up"):
         shots.wait(tmp_path, out, pickup=1, sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0])
     assert not (tmp_path / "DEV_SHOTS").exists()
+
+    def stopped(_seconds):
+        raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        shots.wait(tmp_path, shots.request(tmp_path, run_id="t"), sleep=stopped)
+    assert not (tmp_path / "DEV_SHOTS").exists()

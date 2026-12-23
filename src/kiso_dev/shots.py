@@ -41,17 +41,19 @@ def wait(dest: Path, out: Path, timeout: float = 360.0, pickup: float = 15.0, po
     """The run's done.json once Anki writes it."""
     began = clock()
     picked = False
-    while clock() - began < timeout:
-        done = out / "done.json"
-        if done.is_file():
-            try:
-                return json.loads(done.read_text(encoding="utf-8"))
-            except ValueError:
-                pass
-        picked = picked or not (dest / REQUEST).is_file()
-        if not picked and clock() - began > pickup:
-            (dest / REQUEST).unlink(missing_ok=True)
-            raise SystemExit("Anki didn't pick up the request. Is it running, with this dev copy? After the first "
-                             "sync with this Kiso, restart Anki once so its dev watch knows about screenshots.")
-        sleep(poll)
-    raise SystemExit(f"No screenshots after {timeout:g} s; see the add-on's log in Anki.")
+    try:
+        while clock() - began < timeout:
+            done = out / "done.json"
+            if done.is_file():
+                try:
+                    return json.loads(done.read_text(encoding="utf-8"))
+                except ValueError:
+                    pass
+            picked = picked or not (dest / REQUEST).is_file()
+            if not picked and clock() - began > pickup:
+                raise SystemExit("Anki didn't pick up the request. Is it running, with this dev copy? After the first "
+                                 "sync with this Kiso, restart Anki once so its dev watch knows about screenshots.")
+            sleep(poll)
+        raise SystemExit(f"No screenshots after {timeout:g} s; see the add-on's log in Anki.")
+    finally:   # with Ctrl+C too: Anki would take the request up at its next launch
+        (dest / REQUEST).unlink(missing_ok=True)
