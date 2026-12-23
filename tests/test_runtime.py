@@ -1,8 +1,12 @@
+import ast
 import json
 import logging
 import sys
+from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args
 
+import aqt.main
 import aqt.qt
 
 from kiso import config, crashguard, devreload, hooks, settings, shots, toggle, ui
@@ -65,6 +69,13 @@ def test_migrate_runs_newer_steps_then_fills_defaults():
     assert defaults["light"]["tint"] is False
 
 
+def test_filling_defaults_adds_nothing_to_the_users_own_collections():
+    cfg = {"images": {"mine.png": {}}}
+    defaults = {"images": {"sample.png": {}}}
+    assert not config.fill(cfg, defaults, free_form=["images"]) and cfg == {"images": {"mine.png": {}}}
+    assert config.fill({}, defaults, free_form=["images"])
+
+
 def test_filling_defaults_keeps_what_the_user_turned_off():
     cfg = {"on": False, "size": 0, "name": "", "tags": [], "extra": None}
     kept = dict(cfg)
@@ -104,14 +115,16 @@ def test_load_writes_back_only_when_migrating_changed_something():
 
 
 def test_toggle_reports_after_anki_has_written_it():
-    meta = {"keshiki": True}
+    meta = {"keshiki": True, "other": True}
     seen = []
-    manager = SimpleNamespace(toggleEnabled=lambda module, enable=None: meta.__setitem__(module, not meta[module]),
-                              addon_meta=lambda module: SimpleNamespace(enabled=meta[module]))
+
+    def anki_toggle(module, enable=None):
+        meta[module] = not meta[module] if enable is None else enable
+    manager = SimpleNamespace(toggleEnabled=anki_toggle, addon_meta=lambda module: SimpleNamespace(enabled=meta[module]))
     assert toggle.watch_own_toggle(manager, "keshiki", seen.append)
     manager.toggleEnabled("keshiki")
-    manager.toggleEnabled("other") if "other" in meta else None
-    assert seen == [False]
+    manager.toggleEnabled("other", True)
+    assert seen == [False] and meta == {"keshiki": False, "other": True}
     assert not toggle.watch_own_toggle(SimpleNamespace(), "keshiki", seen.append)
 
 
@@ -231,6 +244,16 @@ def test_rebuild_reloads_the_toolbar_and_a_main_screen_only():
     mw.state = "profileManager"
     ui.rebuild_main_window(mw)
     assert calls == ["toolbar", "overview", "toolbar"]
+    assert set(ui.MAIN_SCREENS) <= set(get_args(aqt.main.MainWindowState))
+
+
+def test_the_runtime_imports_only_what_every_anki_has():
+    for path in Path(config.__file__).parent.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and not node.level else []
+            other = {n.split(".")[0] for n in names} - sys.stdlib_module_names - {"anki", "aqt"}
+            assert not other, f"{path.name} imports {other}: Kiso's runtime has only the standard library and Anki"
 
 
 def test_the_fingerprint_follows_the_code_only(tmp_path):

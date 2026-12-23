@@ -1,4 +1,5 @@
 import json
+import sys
 import types
 import zipfile
 
@@ -57,6 +58,16 @@ def test_vendoring_unpacks_the_pinned_wheels_with_their_licences(tmp_path):
     assert vendor.current(proj) and not vendor.ensure(proj)
     (tmp_path / "requirements.lock.txt").write_text("example==0.9\n")
     assert not vendor.current(proj)
+
+
+def test_a_manifest_an_earlier_kiso_wrote_is_still_current(tmp_path):
+    proj = make_addon(tmp_path)
+    wheel(proj.wheel_cache)
+    vendor.vendor(proj, offline=True)
+    proj.vendor_manifest.write_text(   # written by ed4fad1
+        '[\n  {\n    "name": "example",\n    "version": "1.0",\n    "wheel": "example-1.0-py3-none-any.whl",\n'
+        '    "sha256": "0"\n  }\n]\n')
+    assert vendor.current(proj)
 
 
 def test_a_missing_vendored_file_is_put_back(tmp_path, monkeypatch):
@@ -140,7 +151,6 @@ def test_add_to_path_puts_lib_shared_first(world, monkeypatch):
     shared, *_ = world
     monkeypatch.setattr("sys.path", ["elsewhere"])
     assert runtime.add_to_path(shared.parent.parent) == shared
-    import sys
     assert sys.path[0] == str(shared)
 
 
@@ -161,6 +171,15 @@ def test_same_versions_other_libraries_and_ankis_own_copies_do_not_block(world):
     clashes = runtime.find_clashes(shared, ["fastapi", "pydantic"], [str(anki)], modules)
     assert {c.name for c in clashes} == {"fastapi", "attrs"} and not any(c.blocks for c in clashes)
     assert runtime.find_clashes(shared, [], [str(anki)], {"pydantic": module(shared / "pydantic", "1.10.22")}) == []
+
+
+def test_a_library_installed_with_anki_is_not_a_clash(tmp_path):
+    import aqt.mediasrv  # noqa: F401  (loads waitress, one of Anki's own libraries)
+
+    (tmp_path / "waitress").mkdir()
+    assert "waitress" in sys.modules and runtime.find_clashes(tmp_path, ["waitress"]) == []
+    [clash] = runtime.find_clashes(tmp_path, ["waitress"], roots=[])
+    assert clash.name == "waitress"
 
 
 def test_the_refusal_names_the_add_on(world, tmp_path):

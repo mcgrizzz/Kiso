@@ -6,6 +6,7 @@ menu and the Config button, its config, reload, switch and log."""
 from kiso_dev.harness import addon, run
 
 import logging
+import sys
 
 import aqt
 # isort: on
@@ -32,7 +33,9 @@ def check(app, shots, base):
     assert manager.getWebExports("kisocheck") == r"web/.*"
     module.web_exports = r"new/.*"
     calls.clear()
+    old = sys.modules["kisocheck.fixture"]
     message = module.addon.reload()
+    assert sys.modules.get("kisocheck.fixture") is not old, "the reload kept the old code"
     assert message.startswith("reloaded") and calls == [("stop", "feature"), "config", "after_reload"], (message, calls)
     assert manager.getWebExports("kisocheck") == r"new/.*", "the reload kept the old code's web exports"
     print("PASS: a reload stops the feature, starts it again, and registers the new code's web exports.")
@@ -41,9 +44,10 @@ def check(app, shots, base):
     manager.toggleEnabled("kisocheck", False)
     manager.toggleEnabled("kisocheck", True)
     assert calls == [("toggle", False), ("toggle", True)], calls
-    logging.getLogger("kisocheck.other").warning("from the other logger")
+    module.addon._profile_open()   # as when the user switches profiles
+    logging.getLogger("kisocheck_other").warning("from the other logger")
     log = (base / "logs" / "addons" / "kisocheck" / "kisocheck.log").read_text(encoding="utf-8")
-    assert "broken settings" in log and "from the other logger" in log, log
+    assert "broken settings" in log and log.count("from the other logger") == 1, log
     print("PASS: the add-on hears its switch in Tools > Add-ons, and logs to its own file.")
 
 

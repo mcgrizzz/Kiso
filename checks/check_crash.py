@@ -13,7 +13,7 @@ LAUNCH = os.environ.get("KISO_CHECK_LAUNCH")
 
 def launch():
     # isort: off
-    from kiso_dev.harness import addon, run, until
+    from kiso_dev.harness import addon, pump, run, until
 
     import aqt.utils
     # isort: on
@@ -25,6 +25,9 @@ def launch():
         if LAUNCH == "after":
             until(app, lambda: asked, 5, "the user wasn't told the add-on was held back")
             assert guarded.held_back and guarded.feature is None and "closed Anki unexpectedly" in asked[0], asked
+            guarded._profile_open()   # as when the user switches profiles
+            pump(app, 0.3)
+            assert len(asked) == 1, "the offer came back"
             print("HELD BACK", flush=True)
         else:
             assert not guarded.held_back and not asked, asked

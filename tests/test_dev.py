@@ -76,11 +76,12 @@ def test_the_runtime_never_imports_itself_absolutely():
 def test_build_packs_the_addon_with_kiso_and_without_local_state(tmp_path):
     proj = make_addon(tmp_path)
     (tmp_path / "meta.json").write_text("{}")
+    (tmp_path / "demo" / ".env").write_text("TOKEN=secret")
     out = build.build(proj)
     assert out.name == "demo-1.2.3.ankiaddon" and out.with_name(out.name + ".sha256").is_file()
     names = zipfile.ZipFile(out).namelist()
     assert {"__init__.py", "manifest.json", "config.json", "demo/__init__.py", "demo/_kiso/hooks.py"} <= set(names)
-    assert not any("__pycache__" in n or n == "meta.json" for n in names)
+    assert not any("__pycache__" in n or n in ("meta.json", "demo/.env") for n in names)
     first = out.read_bytes()
     assert build.build(proj).read_bytes() == first
     packed = json.loads(zipfile.ZipFile(out).read("manifest.json"))
@@ -94,6 +95,29 @@ def test_sync_marks_the_version_in_the_copy_s_manifest(tmp_path):
     dest = tmp_path / "addons21" / "demo"
     sync.sync(proj, dest)
     assert json.loads((dest / "manifest.json").read_text())["human_version"] == "1.2.3"
+
+
+def test_sync_takes_away_a_module_deleted_from_the_package(tmp_path):
+    (tmp_path / "src").mkdir()
+    proj = make_addon(tmp_path / "src")
+    dest = tmp_path / "addons21" / "demo"
+    (proj.package_dir / "old.py").write_text("")
+    sync.sync(proj, dest)
+    assert (dest / "demo" / "old.py").exists()
+    (proj.package_dir / "old.py").unlink()
+    sync.sync(proj, dest)
+    assert not (dest / "demo" / "old.py").exists()
+
+
+def test_sync_goes_where_kiso_addon_dir_says(tmp_path, monkeypatch):
+    proj = make_addon(tmp_path)
+    monkeypatch.setattr(sync.glob, "glob", lambda _pattern: [])   # never this computer's real Anki
+    monkeypatch.setattr(sync.os.path, "expanduser", lambda _path: str(tmp_path / "none"))
+    monkeypatch.setattr(sync.os.path, "expandvars", lambda _path: str(tmp_path / "none"))
+    monkeypatch.setenv("KISO_ADDON_DIR", str(tmp_path / "mine"))
+    assert sync.default_dest(proj) == tmp_path / "mine"
+    monkeypatch.delenv("KISO_ADDON_DIR")
+    assert sync.default_dest(proj) is None
 
 
 def test_sync_keeps_the_dev_copys_settings_and_user_files(tmp_path):

@@ -1,0 +1,63 @@
+"""The scripts that run outside Python: the release workflow's last step, and the AnkiWeb userscript."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+FAKE_GH = """#!/bin/bash
+echo "$*" >> "$CALLS"
+case "$1 $2" in
+  "release view") [ -n "$DRAFT" ] || exit 1; echo "$DRAFT" ;;
+  "api repos/me/addon/git/ref/tags/v1.2.3") [ -n "$TAGGED" ] || exit 1; echo "{\\"object\\": {\\"type\\": \\"commit\\", \\"sha\\": \\"$TAGGED\\"}}" ;;
+esac
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the release job runs on Ubuntu")
+@pytest.mark.parametrize("draft, tagged, does", [
+    ("", "", "release create"), ("", "built", "release create"), ("true", "built", "release upload"),
+    ("false", "built", None), ("true", "another", None), ("", "another", None)])
+def test_a_release_replaces_nothing_published_and_tags_only_the_built_commit(tmp_path, draft, tagged, does):
+    workflow = (ROOT / ".github" / "workflows" / "addon-release.yml").read_text(encoding="utf-8")
+    script = textwrap.dedent(workflow.split("- name: Attach to a draft release")[1].split("run: |\n")[1])
+    (tmp_path / "gh").write_text(FAKE_GH)
+    (tmp_path / "gh").chmod(0o755)
+    calls = tmp_path / "calls"
+    result = subprocess.run(["bash", "-e", "-c", script], capture_output=True, text=True, env={
+        **os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}", "CALLS": str(calls), "DRAFT": draft,
+        "TAGGED": tagged, "GH_REPO": "me/addon", "TAG": "v1.2.3", "TITLE": "Demo 1.2.3", "ARTIFACT": "dist/demo.ankiaddon",
+        "GITHUB_SHA": "built", "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")})
+    published = [line for line in calls.read_text().splitlines() if line.startswith(("release create", "release upload"))]
+    assert (result.returncode == 0) == bool(does), result.stderr
+    assert [line.startswith(does) for line in published] == [True] if does else not published, published
+
+
+USERSCRIPT_ON_AN_INFO_PAGE = """
+const store = JSON.parse(process.argv[2]);
+globalThis.window = globalThis;
+globalThis.location = { pathname: "/shared/info/22", search: "" };
+globalThis.document = { getElementById: () => null, body: { append() {} }, createElement: () => ({ style: {}, remove() {} }) };
+globalThis.GM_getValue = (key, fallback) => key in store ? store[key] : fallback;
+globalThis.GM_setValue = (key, value) => { store[key] = value; };
+globalThis.setInterval = (look) => look();
+globalThis.setTimeout = () => 0;
+require(process.argv[1]);
+console.log(JSON.stringify(store));
+"""
+
+
+def test_the_userscript_keeps_the_links_it_saved(tmp_path):
+    old, new = ({"owner": "me", "repo": repo, "ref": "main", "path": "ankiweb.md"} for repo in ("old", "new"))
+    store = {"links": {"11": old}, "pending": {"link": new, "at": 32503680000000}}   # as 17f0baf saves them
+    script = ROOT / "userscripts" / "ankiweb-upload-helper.user.js"
+    result = subprocess.run([shutil.which("node"), "-e", USERSCRIPT_ON_AN_INFO_PAGE, str(script), json.dumps(store)],
+                            capture_output=True, text=True, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"links": {"11": old, "22": new}, "pending": None}

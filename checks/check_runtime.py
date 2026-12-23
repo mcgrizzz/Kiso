@@ -35,6 +35,19 @@ def check(app, shots, base):
     assert len(calls) == 1
     print("PASS: a debounced call runs once after the burst, and remove_all stops a pending one.")
 
+    ticks = []
+
+    def tick():
+        ticks.append(1)
+        raise RuntimeError("bad tick")
+    subs.timer(mw, 20, tick, "Check timer")
+    until(app, lambda: len(ticks) > 2, 5, "a repeating timer stopped after its callback raised")
+    subs.remove_all()
+    ticks.clear()
+    pump(app, 0.2)
+    assert not ticks, "remove_all left a repeating timer running"
+    print("PASS: a repeating timer outlives a failing callback, and remove_all stops it.")
+
     done, gave_up = [], []
     ui.when_ready(mw.web, "window.kisoFlag === 1", lambda: done.append(1), every_ms=20)
     pump(app, 0.2)

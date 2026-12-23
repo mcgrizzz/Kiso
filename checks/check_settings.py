@@ -2,7 +2,7 @@
 
 # isort: off
 # kiso_dev.harness sets Qt up for offscreen use before aqt loads, so it comes first.
-from kiso_dev.harness import js, run, until
+from kiso_dev.harness import js, pump, run, until
 
 import aqt
 # isort: on
@@ -13,7 +13,7 @@ Kiso.setup({ prefix: "kiso", pages: [{
   slice: (cfg) => cfg.size,
   revert: (draft) => { draft.size = saved.size; },
   restore: (draft) => { draft.size = S.defaults.size; },
-  render: () => [pageHead("General", "A page."), h("div", { "data-field": "size", tabIndex: -1 },
+  render: () => [pageHead("General", "A page with <b>marks</b>."), h("div", { "data-field": "size", tabIndex: -1 },
     slider("Size", draft.size, 0, 10, "px", (size) => { draft.size = size; }))],
 }] });
 function setSize(value) {
@@ -53,6 +53,7 @@ def check(app, shots, base):
 
     page_shows("window.kisoReady === true", "the settings page never finished loading")
     page_shows("document.getElementById('save').disabled", "Save is on with nothing changed")
+    assert js(app, web, "document.querySelector('.lead').textContent") == "A page with <b>marks</b>.", "text became HTML"
     js(app, web, "setSize(7)")
     until(app, lambda: dialog.kiso_bridge.dirty, 10, "an edit didn't reach Python")
     page_shows("!!document.querySelector('.dot') && !!document.getElementById('revertPage')", "no unsaved marks")
@@ -63,6 +64,11 @@ def check(app, shots, base):
     page_shows("draft.size === 5", "Restore defaults didn't")
     print("PASS: the settings page opens, tracks an edit, saves it and restores defaults.")
 
+    js(app, web, "document.getElementById('cancel').click()")
+    page_shows("draft.size === 7 && document.getElementById('save').disabled", "Cancel kept the edit")
+    until(app, lambda: not dialog.kiso_bridge.dirty, 10, "Cancel left the window asking about unsaved edits")
+    print("PASS: Cancel puts the saved settings back.")
+
     js(app, web, "setSize(9); document.getElementById('save').click()")
     page_shows("document.getElementById('errors').textContent === 'Too big'", "the save error isn't shown")
     page_shows("document.activeElement.dataset.field === 'size'", "the save error didn't go to its field")
@@ -72,6 +78,14 @@ def check(app, shots, base):
     page_shows("document.getElementById('errors').textContent.includes('disk full')", "a save that failed says nothing")
     assert js(app, web, "draft.size === 8 && !document.getElementById('save').disabled"), "the failed save lost the edit"
     print("PASS: a save that fails unexpectedly says so and keeps the edit.")
+
+    dialog.reject()
+    page_shows("!!document.getElementById('saveClose')", "closing with unsaved edits didn't ask")
+    js(app, web, "document.getElementById('errors').textContent = ''; document.getElementById('saveClose').click()")
+    page_shows("document.getElementById('errors').textContent.includes('disk full')", "a failed save on closing says nothing")
+    pump(app, 0.3)
+    assert not closed, "the window closed although its save failed"
+    print("PASS: Save in the close prompt keeps the window open when the save fails.")
 
     dialog.reject()
     page_shows("!!document.getElementById('discardClose')", "closing with unsaved edits didn't ask")

@@ -30,5 +30,5 @@ if mw is not None:
                   settings=_settings, menu="Kiso check...", on_config=lambda _addon: calls.append("config"),
                   on_toggle=lambda _addon, enabled: calls.append(("toggle", enabled)),
                   after_reload=lambda _addon: calls.append("after_reload"), web_exports=lambda: web_exports,
-                  log_also=("kisocheck.other",))
+                  log_also=("kisocheck_other",))
     addon.install()
