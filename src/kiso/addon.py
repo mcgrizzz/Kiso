@@ -78,6 +78,7 @@ class Addon:
         from aqt import gui_hooks
 
         mw = self.mw
+        guard(attach_to_anki, self.log, "Attaching Anki's add-on log")(self.module, self.log)
         self.start()
         guard(self._export_web, self.log, "Web exports")()
         if self._settings:
@@ -103,8 +104,8 @@ class Addon:
         code = crashguard.fingerprint([self.base / self.inner], [self.base / "__init__.py"])
         if not anyway and self.guard.crashed_before(code):
             self.feature, self.held_back = None, True
-            self._held_note = (f"{self.module} wasn't started: Anki closed unexpectedly while this same code was "
-                               "starting. " + crashguard.last_crash(self.mw.pm.base))
+            self.log.error("%s wasn't started: Anki closed unexpectedly while this same code was starting. %s",
+                           self.module, crashguard.last_crash(self.mw.pm.base))
             return
         self.held_back = False
         token = self.guard.starting(code)
@@ -166,7 +167,6 @@ class Addon:
             self.log.exception("Couldn't attach Anki's add-on log")
         if self.held_back and not getattr(self, "_offered", False):
             self._offered = True
-            self.log.error("%s", self._held_note)
             from aqt.qt import QTimer
 
             QTimer.singleShot(0, guard(self._offer_start, self.log, "Offer to start"))   # once the window is up
