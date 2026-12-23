@@ -44,7 +44,10 @@ def migrate(cfg: dict, defaults: dict, version: int, steps: Sequence[Step] = (),
 
 def load(manager: Any, package: str, migrate_fn: Callable[[dict], Tuple[dict, bool]]) -> dict:
     """The add-on's config, migrated, and written back only if migrating changed it."""
-    cfg, changed = migrate_fn(manager.getConfig(package) or {})
+    cfg = manager.getConfig(package)
+    if cfg is None:   # without a readable config.json, Anki doesn't look at what is saved
+        cfg = manager.addonMeta(manager.addonFromModule(package)).get("config")
+    cfg, changed = migrate_fn(cfg or {})
     if changed:
         manager.writeConfig(package, cfg)
     return cfg

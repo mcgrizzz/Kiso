@@ -50,6 +50,15 @@ def check(app, shots, base):
     assert "broken settings" in log and log.count("from the other logger") == 1, log
     print("PASS: the add-on hears its switch in Tools > Add-ons, and logs to its own file.")
 
+    from kisocheck.fixture._kiso import config
+
+    def load():
+        return config.load(manager, "kisocheck", lambda cfg: config.migrate(cfg, {"size": 1}, 1))
+    assert load() == {"size": 1, "config_version": 1}
+    manager.writeConfig("kisocheck", {"size": 9, "config_version": 1})
+    assert load()["size"] == 9 and manager.addonMeta("kisocheck")["config"]["size"] == 9
+    print("PASS: a saved config is kept, though the add-on has no config.json.")
+
 
 if __name__ == "__main__":
     run(check, __doc__)
