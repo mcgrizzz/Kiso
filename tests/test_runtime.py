@@ -71,6 +71,13 @@ def test_filling_defaults_keeps_what_the_user_turned_off():
     assert not config.fill(cfg, {"on": True, "size": 5, "name": "x", "tags": ["a"], "extra": 1}) and cfg == kept
 
 
+def test_migration_leaves_nested_user_data_alone():
+    old = {"items": {"a": [1]}, "config_version": 1}  # written by 39f79c9
+    cfg, changed = config.migrate(old, {}, 2, [(2, lambda c: c["items"]["a"].append(2))])
+    assert changed and cfg == {"items": {"a": [1, 2]}, "config_version": 2}
+    assert old == {"items": {"a": [1]}, "config_version": 1}
+
+
 def test_a_config_without_a_version_is_new_and_runs_no_steps():
     ran = []
     cfg, _ = config.migrate({"a": 1}, {}, 2, [(1, ran.append), (2, ran.append)])

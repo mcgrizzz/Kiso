@@ -89,9 +89,11 @@ def test_sync_keeps_the_dev_copys_settings_and_user_files(tmp_path):
     dest = tmp_path / "addons21" / "demo"
     (dest / "user_files").mkdir(parents=True)
     (dest / "user_files" / "notes.txt").write_text("mine")
-    (dest / "meta.json").write_text(json.dumps({"name": "Demo", "disabled": True, "config": {"size": 7}}))
+    meta = {"name": "Demo", "disabled": True, "config": {"size": 7}, "future": {"tags": ["a"]}}
+    (dest / "meta.json").write_text(json.dumps(meta))
     sync.sync(proj, dest)
-    assert json.loads((dest / "meta.json").read_text()) == {"name": "Demo (dev)", "disabled": True, "config": {"size": 7}}
+    assert json.loads((dest / "meta.json").read_text()) == {**meta, "name": "Demo (dev)"}
+    assert not (proj.root / "meta.json").exists()
     assert (dest / "user_files" / "notes.txt").read_text() == "mine"
 
 
