@@ -212,6 +212,7 @@ async function save() {
 }
 
 window.askClose = () => {
+  if (document.getElementById("saveClose")) return;
   const titles = Kiso.pages.filter((p) => pageChanged(p.id)).map((p) => p.title);
   openModal(h("div", { className: "dialog small" },
     h("h2", {}, "Save your changes?"),
@@ -316,7 +317,11 @@ Kiso.setup = (options) => {
     document.getElementById("status").textContent = "Unsaved changes discarded";
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && document.getElementById("modal").firstChild) { e.stopPropagation(); closeModal(); }
+    if (e.key === "Escape" && document.getElementById("modal").firstChild) {
+      e.stopPropagation();
+      e.preventDefault();   // or Qt takes the key too, and closes the window
+      closeModal();
+    }
   }, true);
   (function start() {
     if (typeof pycmd !== "function") return setTimeout(start, 20);   // web channel not ready yet

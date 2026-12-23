@@ -5,6 +5,7 @@
 from kiso_dev.harness import js, pump, run, until
 
 import aqt
+from aqt.qt import QApplication, QEvent, QKeyEvent, Qt
 # isort: on
 
 PAGE = """
@@ -48,6 +49,11 @@ def check(app, shots, base):
     dialog.show()
     web = dialog.kiso_web
 
+    def press_escape():
+        for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+            QApplication.postEvent(web.focusProxy(), QKeyEvent(kind, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
+        pump(app, 0.5)
+
     def page_shows(code, message):
         until(app, lambda: js(app, web, code), 10, message)
 
@@ -68,6 +74,18 @@ def check(app, shots, base):
     page_shows("draft.size === 7 && document.getElementById('save').disabled", "Cancel kept the edit")
     until(app, lambda: not dialog.kiso_bridge.dirty, 10, "Cancel left the window asking about unsaved edits")
     print("PASS: Cancel puts the saved settings back.")
+
+    js(app, web, "openModal(h('div', { className: 'dialog' }, 'A dialog'))")
+    press_escape()
+    assert not closed and js(app, web, "!document.getElementById('modal').firstChild"), "Esc on a dialog closed the window"
+    js(app, web, "setSize(1)")
+    until(app, lambda: dialog.kiso_bridge.dirty, 10, "an edit didn't reach Python")
+    press_escape()
+    dialog.reject()
+    page_shows("document.getElementById('modal').childElementCount === 1", "closing asks more than once")
+    press_escape()
+    assert not closed and js(app, web, "!document.getElementById('modal').firstChild"), "Esc doesn't mean Keep editing"
+    print("PASS: Esc closes only the dialog on top, and closing asks once.")
 
     js(app, web, "setSize(9); document.getElementById('save').click()")
     page_shows("document.getElementById('errors').textContent === 'Too big'", "the save error isn't shown")
