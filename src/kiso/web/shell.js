@@ -229,8 +229,12 @@ window.askClose = () => {
                     onclick: async (e) => {
         const prompt = e.target.closest(".overlay");
         if (await save()) call("close");
-        else prompt.remove();
+        else {
+          prompt.remove();
+          call("kiso_stay");
+        }
       } }, "Save"))));
+  document.getElementById("modal").lastElementChild.addEventListener("closed", () => call("kiso_stay"));
 };
 
 // Python resizes the dialog and calls Kiso.shots.run(): every page in turn, each grabbed from

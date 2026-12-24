@@ -37,6 +37,7 @@ class Bridge:
 
     prefix = "kiso:"
     shooter: Any = None
+    stay: Optional[Callable[[], None]] = None
 
     def __init__(self, *, close: Optional[Callable[[], None]] = None):
         self.close = close
@@ -64,6 +65,10 @@ class Bridge:
         if self.shooter is not None:
             self.shooter.size_done(arg or {})
 
+    def op_kiso_stay(self, _arg) -> None:
+        if self.stay:
+            self.stay()
+
     def op_close(self, _arg) -> None:
         self.dirty = False
         if self.close:
@@ -74,7 +79,8 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
                 size: Tuple[int, int] = (1100, 780), on_finished: Optional[Callable[[], None]] = None) -> Any:
     """The settings dialog, not yet shown. `bridge(dialog, webview)` builds the bridge,
     for side effects that need either. Closing with X or Esc while there are
-    unsaved edits asks the page first; the bridge's close() closes for real."""
+    unsaved edits asks the page first, and so does closing Anki or switching profile, which
+    waits for the answer; the bridge's close() closes for real."""
     from aqt.qt import QDialog, QTimer, QVBoxLayout
     from aqt.utils import disable_help_button, restoreGeom, saveGeom
     from aqt.webview import AnkiWebView
@@ -82,12 +88,16 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
     class SettingsDialog(QDialog):
         kiso_web: Any
         kiso_bridge: Bridge
+        kiso_then: Optional[Callable[[], None]] = None
 
         def reject(self):   # X / Esc
             if self.kiso_bridge.dirty:
                 self.kiso_web.eval("askClose()")
             else:
                 super().reject()
+
+        def stay(self):
+            self.kiso_then = None
 
     dlg = SettingsDialog(mw)
     dlg.setWindowTitle(title)
@@ -101,13 +111,30 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
     if dlg.kiso_bridge.close is None:
         # Deferred so the bridge's reply reaches the page before the page goes.
         dlg.kiso_bridge.close = lambda: QTimer.singleShot(0, dlg.accept)
+    dlg.kiso_bridge.stay = dlg.stay
     web.set_bridge_command(dlg.kiso_bridge.handle, dlg)
     web.stdHtml(html, context=dlg)
     open_dialogs.append(dlg)
+    unload = mw.unloadProfile
+
+    # Not Anki's dialog manager: it asks windows only after profile_will_close, when add-ons have already shut down.
+    def ask_then_unload(onsuccess):
+        if dlg not in open_dialogs:
+            return unload(onsuccess)
+        dlg.kiso_then = lambda: unload(onsuccess)
+        dlg.raise_()
+        dlg.activateWindow()
+        dlg.reject()
+
+    mw.unloadProfile = ask_then_unload
 
     def finished(_result):
         if dlg in open_dialogs:
             open_dialogs.remove(dlg)
+        if mw.unloadProfile is ask_then_unload:
+            mw.unloadProfile = unload
+        if dlg.kiso_then:
+            QTimer.singleShot(0, dlg.kiso_then)
         saveGeom(dlg, geom_key)
         if on_finished:
             on_finished()
