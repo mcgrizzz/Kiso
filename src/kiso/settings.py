@@ -81,7 +81,6 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
     for side effects that need either. Closing with X or Esc while there are
     unsaved edits asks the page first, and so does closing Anki or switching profile, which
     waits for the answer; the bridge's close() closes for real."""
-    import aqt
     from aqt.qt import QDialog, QTimer, QVBoxLayout
     from aqt.utils import disable_help_button, restoreGeom, saveGeom
     from aqt.webview import AnkiWebView
@@ -97,17 +96,10 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
             else:
                 super().reject()
 
-        def closeWithCallback(self, onsuccess):   # Anki's dialog manager calls it
-            self.kiso_then = onsuccess
-            self.raise_()
-            self.activateWindow()
-            self.reject()
-
         def stay(self):
             self.kiso_then = None
 
     dlg = SettingsDialog(mw)
-    name = f"{geom_key} {id(dlg)}"
     dlg.setWindowTitle(title)
     disable_help_button(dlg)
     layout = QVBoxLayout(dlg)
@@ -123,20 +115,26 @@ def make_dialog(mw: Any, *, title: str, html: str, bridge: Callable[[Any, Any], 
     web.set_bridge_command(dlg.kiso_bridge.handle, dlg)
     web.stdHtml(html, context=dlg)
     open_dialogs.append(dlg)
-    aqt.dialogs.register_dialog(name, SettingsDialog, dlg)
+    unload = mw.unloadProfile
 
-    def tell_anki():
-        aqt.dialogs.markClosed(name)
-        if dlg.kiso_then:
-            dlg.kiso_then()
+    # Not Anki's dialog manager: it asks windows only after profile_will_close, when add-ons have already shut down.
+    def ask_then_unload(onsuccess):
+        if dlg not in open_dialogs:
+            return unload(onsuccess)
+        dlg.kiso_then = lambda: unload(onsuccess)
+        dlg.raise_()
+        dlg.activateWindow()
+        dlg.reject()
+
+    mw.unloadProfile = ask_then_unload
 
     def finished(_result):
-        if dlg.kiso_then:
-            QTimer.singleShot(0, tell_anki)
-        else:
-            tell_anki()
         if dlg in open_dialogs:
             open_dialogs.remove(dlg)
+        if mw.unloadProfile is ask_then_unload:
+            mw.unloadProfile = unload
+        if dlg.kiso_then:
+            QTimer.singleShot(0, dlg.kiso_then)
         saveGeom(dlg, geom_key)
         if on_finished:
             on_finished()
